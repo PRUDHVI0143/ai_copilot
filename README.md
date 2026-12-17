@@ -3,7 +3,7 @@
 A high-performance, stealth-enabled desktop assistant powered by **Google Gemini Flash** models (`gemini-3.5-flash-lite` / `gemini-3.5-flash` / `gemini-2.5-flash`) designed for competitive coding, fullstack development, and online assessment platforms like **Hitbullseye**, CAT, and aptitude tests.
 
 > 📖 **About Page:** Read [ABOUT.md](ABOUT.md), view the static web page at [`docs/index.html`](docs/index.html), or click **`ℹ️ About`** inside the app footer (`Alt+A`).
-> 🔗 **GitHub:** [https://github.com/PRUDHVI0143/ai_copilat](https://github.com/PRUDHVI0143/ai_copilat)
+> 🔗 **GitHub:** [https://github.com/PRUDHVI0143/ai_copilat](https://github.com/PRUDHVI0143/ai_copilot)
 
 ---
 
