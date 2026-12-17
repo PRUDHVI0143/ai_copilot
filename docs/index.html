@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About • AI Copilot (Hitbullseye & Code)</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #131926;
+      --border: #222c42;
+      --inner: #0c101a;
+      --text: #e2e8f0;
+      --dim: #94a3b8;
+      --bright: #f8fafc;
+      --blue: #38bdf8;
+      --violet: #7c3aed;
+      --green: #4ade80;
+      --rose: #fb7185;
+      --gold: #facc15;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #171e31, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2rem 1rem 4rem;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+    }
+    .badge {
+      display: inline-block;
+      background: #1e293b;
+      color: var(--blue);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+    }
+    h1 { color: var(--bright); font-size: 2rem; margin-bottom: 0.5rem; }
+    h2 { color: var(--blue); font-size: 1.2rem; margin-bottom: 0.9rem; }
+    p { color: var(--text); }
+    .muted { color: var(--dim); }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+    .btn {
+      display: inline-block;
+      padding: 0.6rem 1.1rem;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .btn-primary { background: var(--violet); color: #fff; }
+    .btn-secondary { background: #1e293b; color: var(--green); border: 1px solid var(--border); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.35rem;
+    }
+    .card h3 { color: var(--green); font-size: 1rem; margin-bottom: 0.45rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--inner);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid #1e2638;
+      font-size: 0.92rem;
+    }
+    th { color: var(--blue); font-weight: 700; }
+    code {
+      font-family: Consolas, monospace;
+      color: var(--gold);
+      background: #1a2234;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+    }
+    footer {
+      text-align: center;
+      color: var(--dim);
+      font-size: 0.85rem;
+      margin-top: 2rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <span class="badge">3:4 Desktop Overlay • Proctor-Safe Stealth • Gemini Flash</span>
+      <h1>AI Copilot • Hitbullseye &amp; Code</h1>
+      <p class="muted">
+        A compact, stealth-enabled Windows desktop assistant powered by Google Gemini for online MCQ assessments
+        (Hitbullseye, CAT, aptitude tests) and clean zero-comment DSA / FullStack coding solutions.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/PRUDHVI0143/ai_copilat">View on GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/PRUDHVI0143/ai_copilat/blob/main/README.md">Documentation</a>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div class="card">
+        <h3>🎯 Hitbullseye MCQ Search &amp; Solve</h3>
+        <p>Press <code>Alt + H</code> or <code>F2</code> anywhere to capture the active screen, ignore test-UI clutter, and extract the answer with crisp steps.</p>
+      </div>
+      <div class="card">
+        <h3>🛡️ Zero Focus-Loss Stealth</h3>
+        <p>Built with Win32 <code>WS_EX_NOACTIVATE</code> and <code>WDA_EXCLUDEFROMCAPTURE</code> so browser focus is never stolen and screen shares stay clean.</p>
+      </div>
+      <div class="card">
+        <h3>🧹 One-Key Instant Clean</h3>
+        <p>Press <code>Alt + X</code> or <code>F4</code> to wipe question text, preview thumbnail, multi-part buffer, and solution immediately.</p>
+      </div>
+      <div class="card">
+        <h3>⚡ DSA &amp; FullStack Coding</h3>
+        <p>Use <code>Alt + 8</code> or <code>Alt + 9</code> to generate raw, optimal, zero-comment executable code ready for one-click copying (<code>Alt + C</code>).</p>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>⌨️ Global Hotkeys</h2>
+      <table>
+        <thead>
+          <tr><th>Shortcut</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>Alt + H</code> / <code>F2</code></td><td>MCQ Search &amp; Solve (Hitbullseye)</td></tr>
+          <tr><td><code>Alt + X</code> / <code>F4</code></td><td>Clean All (Wipe Question, Preview, Buffer &amp; Answer)</td></tr>
+          <tr><td><code>Alt + 8</code> / <code>Alt + 9</code></td><td>DSA Coding / FullStack Web Solve</td></tr>
+          <tr><td><code>Alt + S</code> / <code>Alt + B</code></td><td>Screen Snapshot / Add to Multi-Part Buffer</td></tr>
+          <tr><td><code>Alt + C</code> / <code>Alt + V</code></td><td>Copy Solution / Sync Clipboard</td></tr>
+          <tr><td><code>Alt + D</code> / <code>F8</code></td><td>Show or Hide Overlay</td></tr>
+          <tr><td><code>Alt + O</code> / <code>Alt + T</code></td><td>Cycle Opacity / Toggle Stealth Mode</td></tr>
+          <tr><td><code>Alt + A</code> (In-App)</td><td>Open In-App About Page</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      AI Copilot • Open Source on <a href="https://github.com/PRUDHVI0143/ai_copilat" style="color:#60a5fa;">GitHub</a>
+    </footer>
+  </div>
+</body>
+</html>

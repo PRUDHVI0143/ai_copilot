@@ -1,0 +1,18 @@
+# Secrets & local environment
+.env
+*.env
+!.env.example
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE / OS / scratch artifacts
+.keep
+*.log
+err.txt
+out.txt
+.DS_Store
+Thumbs.db
+desktop.ini
