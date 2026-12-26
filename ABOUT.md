@@ -2,7 +2,7 @@
 
 **AI Copilot** is a Python assistant powered by **Google Gemini Flash** models, available as a **Terminal CLI (`cli.py`)** and a compact **3:4 Windows Desktop Overlay (`app.py`)** for solving online aptitude/assessment questions (such as **Hitbullseye**, CAT mock tests, and placement tests) as well as **DSA**, **FullStack**, and **SQL** coding problems.
 
-- **Repository:** [https://github.com/PRUDHVI0143/ai_copilat](https://github.com/PRUDHVI0143/ai_copilat)
+- **Repository:** [https://github.com/PRUDHVI0143/ai_copilot](https://github.com/PRUDHVI0143/ai_copilot)
 
 ---
 

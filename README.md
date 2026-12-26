@@ -3,7 +3,7 @@
 A lightweight Python assistant powered by **Google Gemini Flash** models (`gemini-3.5-flash-lite` / `gemini-3.5-flash` / `gemini-2.5-flash`) with both a **Terminal CLI (`cli.py`)** and a **3:4 Desktop Overlay (`app.py`)** for competitive coding, fullstack development, SQL, and online MCQ assessments like **Hitbullseye**, CAT, and aptitude tests.
 
 > 📖 **About Page:** Read [ABOUT.md](ABOUT.md) or click **`ℹ️ About`** inside the app footer (`Alt+A`) / run `python cli.py --about`.
-> 🔗 **GitHub:** [https://github.com/PRUDHVI0143/ai_copilat](https://github.com/PRUDHVI0143/ai_copilat)
+> 🔗 **GitHub:** [https://github.com/PRUDHVI0143/ai_copilot](https://github.com/PRUDHVI0143/ai_copilot)
 
 ---
 

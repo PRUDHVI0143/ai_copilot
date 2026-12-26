@@ -776,7 +776,7 @@ class Modern3x4CodingAssistant:
         btn_gh = self.create_btn(
             about_header,
             "🌐 GitHub",
-            lambda: webbrowser.open("https://github.com/PRUDHVI0143/ai_copilat"),
+            lambda: webbrowser.open("https://github.com/PRUDHVI0143/ai_copilot"),
             bg="#1e293b",
             fg="#4ade80",
             hover_bg="#334155",
@@ -820,7 +820,7 @@ class Modern3x4CodingAssistant:
         about_text.tag_configure("key", foreground="#facc15", font=("Consolas", 8, "bold"))
         about_text.tag_configure("dim", foreground="#94a3b8", font=("Segoe UI", 8))
         about_text.tag_configure("link", foreground="#60a5fa", font=("Segoe UI", 8, "underline"))
-        about_text.tag_bind("link", "<Button-1>", lambda e: webbrowser.open("https://github.com/PRUDHVI0143/ai_copilat"))
+        about_text.tag_bind("link", "<Button-1>", lambda e: webbrowser.open("https://github.com/PRUDHVI0143/ai_copilot"))
         about_text.tag_bind("link", "<Enter>", lambda e: about_text.config(cursor="hand2"))
         about_text.tag_bind("link", "<Leave>", lambda e: about_text.config(cursor="arrow"))
 
@@ -828,7 +828,7 @@ class Modern3x4CodingAssistant:
         about_text.insert(tk.END, "Version 2.0 • Compact 3:4 Stealth Overlay\n\n", "dim")
 
         about_text.insert(tk.END, "Repository:\n", "h2")
-        about_text.insert(tk.END, "https://github.com/PRUDHVI0143/ai_copilat\n\n", "link")
+        about_text.insert(tk.END, "https://github.com/PRUDHVI0143/ai_copilot\n\n", "link")
 
         about_text.insert(tk.END, "Core Features\n", "h2")
         about_text.insert(tk.END, "• Hitbullseye & MCQ Solver: ", "hi")
@@ -870,7 +870,7 @@ class Modern3x4CodingAssistant:
             self.about_card.pack(fill=tk.BOTH, expand=True)
             self.about_visible = True
             self.btn_about.config(text="← Back", bg=self.c_accent_dsa, fg="#ffffff")
-            self.set_process("Viewing About Page • github.com/PRUDHVI0143/ai_copilat", state="ready")
+            self.set_process("Viewing About Page • github.com/PRUDHVI0143/ai_copilot", state="ready")
 
     # =======================================================
     # RATE LIMIT / SEARCH CHANCE TRACKER LOOP

@@ -11,7 +11,7 @@ from ai_solver import GeminiSolver
 from config import SYSTEM_PROMPTS
 from screen_capture import capture_full_screen
 
-REPO_URL = "https://github.com/PRUDHVI0143/ai_copilat"
+REPO_URL = "https://github.com/PRUDHVI0143/ai_copilot"
 VALID_MODES = tuple(SYSTEM_PROMPTS.keys())
 
 
