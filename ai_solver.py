@@ -7,14 +7,23 @@ from config import DEFAULT_MODEL, MODEL_CANDIDATES, SYSTEM_PROMPTS
 class GeminiSolver:
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY", "")
-        if not self.api_key and os.path.exists(".env"):
-            try:
-                with open(".env", "r", encoding="utf-8") as f:
-                    for line in f:
-                        if line.startswith("GEMINI_API_KEY="):
-                            self.api_key = line.split("=", 1)[1].strip()
-            except Exception:
-                pass
+        env_candidates = [
+            ".env",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"),
+        ]
+        if not self.api_key:
+            for env_path in env_candidates:
+                if os.path.exists(env_path):
+                    try:
+                        with open(env_path, "r", encoding="utf-8") as f:
+                            for line in f:
+                                if line.startswith("GEMINI_API_KEY="):
+                                    self.api_key = line.split("=", 1)[1].strip()
+                                    break
+                    except Exception:
+                        pass
+                if self.api_key:
+                    break
         self.client = None
         self._init_client()
 
