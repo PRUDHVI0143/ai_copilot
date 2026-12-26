@@ -36,14 +36,12 @@ Interactive commands inside `cli.py`:
 
 ---
 
-## 🖥️ Desktop Overlay Mode (`app.py`)
+## 🖥️ Floating Assistant & System Tray Mode (`app.py`)
 
-### 🎯 Hitbullseye MCQ Search & Solve (`Alt+H` or `F2`)
-- **Zero Focus-Loss & Capture Protection**: Uses `WS_EX_NOACTIVATE` and `WDA_EXCLUDEFROMCAPTURE` on Windows.
-- **Instant Solve (`Alt+H`)**: Captures the active screen, filters out timers and question palettes, and displays the answer option and steps.
-
-### 🧹 Dedicated Clean Key (`Alt+X` / `F4` / `F9`)
-- Wipes question text, screenshot preview, solution text, screenshot buffer, and clipboard cache.
+- **System Tray Mode (`tray_icon.py`)**: Runs unobtrusively in the Windows notification area with a right-click menu (`Show/Hide`, `Minimize to Tray`, `Clean All`, `Open Terminal CLI`, `About`, `Exit`). Left-click the tray icon anytime to toggle the window.
+- **Minimize to Tray**: Clicking the window minimize button (`_`), the **`🗕 Tray`** footer button, or pressing **`Alt+D` / `F8`** hides the window into the system tray while keeping background hotkeys active. Launch straight to tray via `start_tray.bat` (`pythonw3.13 app.py --tray`).
+- **Floating Assistant Window**: Compact 3:4 always-on-top window—drag by the header bar, snap across corners via **`📌 Corner`**, cycle size presets (`📐 3:4`), or adjust transparency (`Alt+O`).
+- **Instant Solve & Clean**: Press **`Alt+H` / `F2`** to solve or **`Alt+X` / `F4`** to wipe question text, preview image, buffer, and solution.
 
 ### ⌨️ Overlay Shortcut Keys Reference
 

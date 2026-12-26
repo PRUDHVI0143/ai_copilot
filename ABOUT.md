@@ -26,12 +26,13 @@
 | File | Purpose |
 | :--- | :--- |
 | `cli.py` | Interactive and one-shot Terminal CLI interface |
-| `app.py` | 3:4 Tkinter desktop overlay UI, global hotkeys, clipboard monitor, quota tracker, and in-app About page |
+| `app.py` | 3:4 floating assistant window, minimize-to-tray integration, global hotkeys, clipboard monitor, quota tracker, and in-app About page |
+| `tray_icon.py` | Native Win32 system tray icon, notification balloon, and right-click context menu |
 | `ai_solver.py` | Google Gemini client (`GeminiSolver`) loading `.env` locally with automatic model-pool rotation (`gemini-3.5-flash-lite` → `gemini-3.5-flash` → `gemini-flash-latest` → `gemini-2.5-flash`) |
 | `config.py` | System prompt definitions (`hitbullseye`, `mcq`, `dsa`, `fullstack`, `sql`) and model candidates |
 | `screen_capture.py` | Full-screen capture, region capture, and multi-part vertical screenshot stitching |
 | `start_terminal.bat` | Launches the interactive Terminal CLI (`cli.py`) |
-| `start.bat` / `start_silent.vbs` | Console-free Windows launchers for the desktop overlay |
+| `start.bat` / `start_silent.vbs` / `start_tray.bat` | Console-free Windows launchers (floating window or direct `--tray` startup) targeting Python 3.13 |
 | `add_desktop_shortcut.bat` | Creates the `AI Copilot` shortcut on the Windows Desktop with `copilot.ico` |
 
 ---

@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import ctypes
+import subprocess
 import webbrowser
 from ctypes import wintypes
 import threading
@@ -11,6 +12,7 @@ from PIL import Image, ImageTk, ImageGrab
 
 from ai_solver import GeminiSolver
 from screen_capture import capture_full_screen, stitch_images_vertically
+from tray_icon import WindowsTrayIcon
 
 try:
     import keyboard
@@ -133,6 +135,9 @@ class Modern3x4CodingAssistant:
         self.current_preset_idx = 0
         self.win_width = self.size_presets[0][1]
         self.win_height = self.size_presets[0][2]
+        self.corner_positions = ["Bottom-Left", "Bottom-Right", "Top-Right", "Top-Left"]
+        self.current_corner_idx = 0
+        self._drag_offset = (0, 0)
 
         self.apply_window_geometry()
 
@@ -159,12 +164,24 @@ class Modern3x4CodingAssistant:
         self.auto_sync_clipboard = True
         self.last_copied_text = ""
         self.last_solution_copied = ""
+        self._tray_notified = False
+        self.tray_icon = None
 
         # Build Interface
         self.create_widgets()
 
+        # Minimize taskbar button -> System Tray
+        self.root.bind("<Unmap>", self._on_window_unmap)
+
+        # Start Windows System Tray Icon & Context Menu
+        self._init_tray_icon()
+
         # Apply stealth window styles after window mapping
         self.root.after(100, self.apply_stealth_attributes)
+
+        # Optional --tray / --minimized startup
+        if "--tray" in sys.argv or "--minimized" in sys.argv:
+            self.root.after(150, lambda: self.minimize_to_tray(notify=True))
 
         # In-App Key Bindings
         # Clean Key bindings
@@ -240,12 +257,43 @@ class Modern3x4CodingAssistant:
         self.root.configure(bg=self.c_bg)
 
     def apply_window_geometry(self):
-        """Places 3:4 window at bottom-left above Windows taskbar."""
+        """Places 3:4 floating window at the selected screen corner."""
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
-        pos_x = 18
-        pos_y = max(15, screen_h - self.win_height - 58)
+        corner = self.corner_positions[self.current_corner_idx]
+        margin_x = 18
+        margin_top = 18
+        margin_bottom = 58
+
+        if corner == "Bottom-Left":
+            pos_x = margin_x
+            pos_y = max(margin_top, screen_h - self.win_height - margin_bottom)
+        elif corner == "Bottom-Right":
+            pos_x = max(margin_x, screen_w - self.win_width - margin_x)
+            pos_y = max(margin_top, screen_h - self.win_height - margin_bottom)
+        elif corner == "Top-Right":
+            pos_x = max(margin_x, screen_w - self.win_width - margin_x)
+            pos_y = margin_top
+        else:  # Top-Left
+            pos_x = margin_x
+            pos_y = margin_top
+
         self.root.geometry(f"{self.win_width}x{self.win_height}+{pos_x}+{pos_y}")
+
+    def cycle_corner_position(self):
+        """Moves the floating window across screen corners."""
+        self.current_corner_idx = (self.current_corner_idx + 1) % len(self.corner_positions)
+        corner = self.corner_positions[self.current_corner_idx]
+        self.apply_window_geometry()
+        self.set_process(f"Floating window snapped to {corner}", state="ready")
+
+    def _start_drag(self, event):
+        self._drag_offset = (event.x_root - self.root.winfo_x(), event.y_root - self.root.winfo_y())
+
+    def _on_drag(self, event):
+        x = event.x_root - self._drag_offset[0]
+        y = event.y_root - self._drag_offset[1]
+        self.root.geometry(f"+{x}+{y}")
 
     def apply_stealth_attributes(self):
         """
@@ -333,8 +381,10 @@ class Modern3x4CodingAssistant:
         # =======================================================
         # 1. TOP HEADER WITH STATUS, STEALTH & CLEAN KEY BADGE
         # =======================================================
-        top_bar = tk.Frame(self.root, bg=self.c_bg, padx=8, pady=4)
+        top_bar = tk.Frame(self.root, bg=self.c_bg, padx=8, pady=4, cursor="fleur")
         top_bar.pack(fill=tk.X)
+        top_bar.bind("<Button-1>", self._start_drag)
+        top_bar.bind("<B1-Motion>", self._on_drag)
 
         # Left: App Brand & Status
         brand_frame = tk.Frame(top_bar, bg=self.c_bg)
@@ -726,6 +776,34 @@ class Modern3x4CodingAssistant:
         )
         self.btn_opacity.pack(side=tk.RIGHT, padx=(3, 0))
 
+        # Minimize to Tray Button
+        self.btn_tray = self.create_btn(
+            footer,
+            "🗕 Tray",
+            lambda: self.minimize_to_tray(notify=True),
+            bg="#1e2433",
+            fg="#cbd5e1",
+            hover_bg="#2c344a",
+            font=("Segoe UI", 7, "bold"),
+            padx=4,
+            pady=1
+        )
+        self.btn_tray.pack(side=tk.RIGHT, padx=(3, 0))
+
+        # Floating Corner Snap Button
+        self.btn_float = self.create_btn(
+            footer,
+            "📌 Corner",
+            self.cycle_corner_position,
+            bg="#1e2433",
+            fg=self.c_text_dim,
+            hover_bg="#2c344a",
+            font=("Segoe UI", 7),
+            padx=4,
+            pady=1
+        )
+        self.btn_float.pack(side=tk.RIGHT, padx=(3, 0))
+
         # About Page Toggle Button (Alt+A)
         self.btn_about = self.create_btn(
             footer,
@@ -1022,20 +1100,70 @@ class Modern3x4CodingAssistant:
 
         threading.Thread(target=polling_loop, daemon=True).start()
 
+    def _init_tray_icon(self):
+        """Creates and starts the Windows notification area tray icon."""
+        ico_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "copilot.ico")
+        self.tray_icon = WindowsTrayIcon(
+            tooltip="AI Copilot • Click to Show/Hide (Alt+D / F8)",
+            icon_path=ico_path if os.path.exists(ico_path) else None,
+            on_toggle=lambda: self.root.after(0, self.toggle_visibility),
+            on_minimize=lambda: self.root.after(0, lambda: self.minimize_to_tray(notify=True)),
+            on_clean=lambda: self.root.after(0, self.clean_all),
+            on_terminal=lambda: self.root.after(0, self.open_terminal_cli),
+            on_about=lambda: self.root.after(0, self.open_about_from_tray),
+            on_exit=lambda: self.root.after(0, self.on_close),
+        )
+        self.tray_icon.start()
+
+    def _on_window_unmap(self, event=None):
+        """Redirects standard taskbar minimize button directly into System Tray mode."""
+        try:
+            if event is not None and event.widget is self.root and self.root.state() == "iconic":
+                self.minimize_to_tray(notify=True)
+        except Exception:
+            pass
+
+    def minimize_to_tray(self, notify: bool = False):
+        """Minimizes the floating window into the Windows system tray while keeping hotkeys active."""
+        try:
+            self.root.withdraw()
+        except Exception:
+            pass
+        self.is_visible = False
+        self.set_process("Minimized to System Tray • Background hotkeys active", state="ready")
+        if notify and self.tray_icon and not self._tray_notified:
+            self._tray_notified = True
+            self.tray_icon.show_balloon(
+                "AI Copilot in System Tray",
+                "Running in background. Press Alt+D / F8 or click tray icon to reopen."
+            )
+
+    def open_about_from_tray(self):
+        if not self.is_visible:
+            self.wake_up()
+        if not self.about_visible:
+            self.toggle_about_page()
+
+    def open_terminal_cli(self):
+        """Opens the interactive Terminal CLI (cli.py) in a separate console window."""
+        bat_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "start_terminal.bat")
+        if os.path.exists(bat_path):
+            subprocess.Popen(["cmd", "/c", "start", "AI Copilot Terminal", bat_path])
+        else:
+            cli_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cli.py")
+            subprocess.Popen(["cmd", "/c", "start", "AI Copilot Terminal", sys.executable, cli_path])
+
     def toggle_visibility(self):
-        """Wakes up or hides window cleanly without stealing focus from Hitbullseye."""
+        """Wakes up or minimizes floating window to tray cleanly."""
         try:
             is_viewable = bool(self.root.winfo_viewable())
             if self.is_visible and is_viewable:
-                self.root.withdraw()
-                self.is_visible = False
-                self.set_process("Hidden [Wake with Alt+D / F8]", state="ready")
+                self.minimize_to_tray(notify=False)
             else:
                 self.wake_up()
         except Exception:
             if self.is_visible:
-                self.root.withdraw()
-                self.is_visible = False
+                self.minimize_to_tray(notify=False)
             else:
                 self.wake_up()
 
@@ -1389,6 +1517,8 @@ class Modern3x4CodingAssistant:
         threading.Thread(target=worker, daemon=True).start()
 
     def _display_solution(self, result: str, model_used: str, duration: float, category: str):
+        if not self.is_visible:
+            self.wake_up()
         self.a_text.delete("1.0", tk.END)
         self.a_text.insert(tk.END, result)
 
@@ -1416,6 +1546,11 @@ class Modern3x4CodingAssistant:
             pass
 
     def on_close(self):
+        if self.tray_icon:
+            try:
+                self.tray_icon.stop()
+            except Exception:
+                pass
         if keyboard:
             try:
                 keyboard.unhook_all()
