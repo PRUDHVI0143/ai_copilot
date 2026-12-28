@@ -45,6 +45,7 @@ TPM_RIGHTBUTTON = 0x0002
 
 CMD_TOGGLE = 1001
 CMD_MINIMIZE_TRAY = 1002
+CMD_GHOST = 1007
 CMD_CLEAN = 1003
 CMD_TERMINAL = 1004
 CMD_ABOUT = 1005
@@ -136,6 +137,7 @@ class WindowsTrayIcon:
         icon_path: Optional[str] = None,
         on_toggle: Optional[Callable[[], None]] = None,
         on_minimize: Optional[Callable[[], None]] = None,
+        on_ghost: Optional[Callable[[], None]] = None,
         on_clean: Optional[Callable[[], None]] = None,
         on_terminal: Optional[Callable[[], None]] = None,
         on_about: Optional[Callable[[], None]] = None,
@@ -146,6 +148,7 @@ class WindowsTrayIcon:
         self.callbacks = {
             CMD_TOGGLE: on_toggle,
             CMD_MINIMIZE_TRAY: on_minimize,
+            CMD_GHOST: on_ghost,
             CMD_CLEAN: on_clean,
             CMD_TERMINAL: on_terminal,
             CMD_ABOUT: on_about,
@@ -234,6 +237,7 @@ class WindowsTrayIcon:
             user32.AppendMenuW(menu, MF_STRING, CMD_TOGGLE, "Show / Hide Copilot   (Alt+D / F8)")
             user32.AppendMenuW(menu, MF_STRING, CMD_MINIMIZE_TRAY, "Minimize to Tray")
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
+            user32.AppendMenuW(menu, MF_STRING, CMD_GHOST, "Toggle Ghost Typing   (Alt+G)")
             user32.AppendMenuW(menu, MF_STRING, CMD_CLEAN, "Clean All   (Alt+X / F4)")
             user32.AppendMenuW(menu, MF_STRING, CMD_TERMINAL, "Open Terminal CLI")
             user32.AppendMenuW(menu, MF_STRING, CMD_ABOUT, "About AI Copilot")

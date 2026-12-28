@@ -11,6 +11,7 @@ from tkinter import ttk, messagebox
 from PIL import Image, ImageTk, ImageGrab
 
 from ai_solver import GeminiSolver
+from ghost_typer import GhostTyper
 from screen_capture import capture_full_screen, stitch_images_vertically
 from tray_icon import WindowsTrayIcon
 
@@ -44,6 +45,7 @@ VK_SHIFT = 0x10      # Shift
 VK_D = 0x44          # D
 VK_Q = 0x51          # Q
 VK_H = 0x48          # H (MCQ Search & Solve)
+VK_G = 0x47          # G (Ghost Typing Toggle)
 VK_M = 0x4D          # M
 VK_X = 0x58          # X
 VK_S = 0x53          # S
@@ -52,6 +54,8 @@ VK_B = 0x42          # B
 VK_V = 0x56          # V
 VK_O = 0x4F          # O
 VK_T = 0x54          # T
+VK_6 = 0x36          # 6 (SQL)
+VK_7 = 0x37          # 7 (Text Question)
 VK_8 = 0x38          # 8
 VK_9 = 0x39          # 9
 
@@ -164,8 +168,14 @@ class Modern3x4CodingAssistant:
         self.auto_sync_clipboard = True
         self.last_copied_text = ""
         self.last_solution_copied = ""
+        self.last_solve_category = None
         self._tray_notified = False
         self.tray_icon = None
+        self.ghost_typer = GhostTyper(
+            on_progress=lambda idx, total: self.root.after(0, lambda i=idx, t=total: self._on_ghost_progress(i, t)),
+            on_finish=lambda cancelled: self.root.after(0, lambda c=cancelled: self._on_ghost_finished(c)),
+            ignored_hwnds_provider=self._get_own_hwnds,
+        )
 
         # Build Interface
         self.create_widgets()
@@ -189,7 +199,7 @@ class Modern3x4CodingAssistant:
         self.root.bind("<Alt-Key-X>", lambda e: self.clean_all())
         self.root.bind("<F4>", lambda e: self.clean_all())
         self.root.bind("<F9>", lambda e: self.clean_all())
-        self.root.bind("<Escape>", lambda e: self.clean_all())
+        self.root.bind("<Escape>", lambda e: self._on_escape_key())
 
         # Solve & Action bindings
         # MCQ Search & Solve (Alt+H primary, Alt+M / F2 aliases)
@@ -198,8 +208,12 @@ class Modern3x4CodingAssistant:
         self.root.bind("<Alt-Key-m>", lambda e: self.trigger_solve("hitbullseye"))
         self.root.bind("<Alt-Key-M>", lambda e: self.trigger_solve("hitbullseye"))
         self.root.bind("<F2>", lambda e: self.trigger_solve("hitbullseye"))
+        self.root.bind("<Alt-Key-6>", lambda e: self.trigger_solve("sql"))
+        self.root.bind("<Alt-Key-7>", lambda e: self.trigger_solve("text"))
         self.root.bind("<Alt-Key-8>", lambda e: self.trigger_solve("dsa"))
         self.root.bind("<Alt-Key-9>", lambda e: self.trigger_solve("fullstack"))
+        self.root.bind("<Alt-Key-g>", lambda e: self.toggle_ghost_typing())
+        self.root.bind("<Alt-Key-G>", lambda e: self.toggle_ghost_typing())
         self.root.bind("<Alt-Key-s>", lambda e: self.snap_screen_to_preview())
         self.root.bind("<Alt-Key-S>", lambda e: self.snap_screen_to_preview())
         self.root.bind("<Alt-Key-b>", lambda e: self.add_to_buffer())
@@ -582,6 +596,41 @@ class Modern3x4CodingAssistant:
         )
         self.btn_clr_all.grid(row=1, column=3, sticky="ew", padx=2, pady=2)
 
+        # --- ROW 3: TEXT / SQL & GHOST TYPING (Coding & Text Only) ---
+        btn_text_q = self.create_btn(
+            cmd_card,
+            "📝 Text Q\n[Alt+7]",
+            lambda: self.trigger_solve("text"),
+            bg="#0f766e",
+            hover_bg="#14b8a6",
+            font=("Segoe UI", 7, "bold"),
+            pady=2,
+        )
+        btn_text_q.grid(row=2, column=0, sticky="ew", padx=2, pady=(2, 1))
+
+        btn_sql = self.create_btn(
+            cmd_card,
+            "🗄️ SQL\n[Alt+6]",
+            lambda: self.trigger_solve("sql"),
+            bg="#1d4ed8",
+            hover_bg="#3b82f6",
+            font=("Segoe UI", 7, "bold"),
+            pady=2,
+        )
+        btn_sql.grid(row=2, column=1, sticky="ew", padx=2, pady=(2, 1))
+
+        self.btn_ghost = self.create_btn(
+            cmd_card,
+            "👻 Ghost Type: OFF\n[Alt+G • Code/Text]",
+            self.toggle_ghost_typing,
+            bg="#312e81",
+            fg="#c7d2fe",
+            hover_bg=None,
+            font=("Segoe UI", 7, "bold"),
+            pady=2,
+        )
+        self.btn_ghost.grid(row=2, column=2, columnspan=2, sticky="ew", padx=2, pady=(2, 1))
+
         # =======================================================
         # 3. CONTENT AREA (Solver Paned Split & About Page)
         # =======================================================
@@ -738,6 +787,7 @@ class Modern3x4CodingAssistant:
         self.a_text.tag_configure("ans_gold", foreground="#facc15", font=("Consolas", 11, "bold"))
         self.a_text.tag_configure("sub_head", foreground="#38bdf8", font=("Consolas", 9, "bold"))
         self.a_text.tag_configure("step_txt", foreground="#e2e8f0", font=("Consolas", 9))
+        self.a_text.tag_configure("ghost_done", foreground="#38bdf8", background="#172554")
 
         # =======================================================
         # 4. FOOTER TOOLBAR
@@ -921,11 +971,13 @@ class Modern3x4CodingAssistant:
         about_text.insert(tk.END, "Global Hotkeys\n", "h2")
         shortcuts = [
             ("Alt+H / F2", "MCQ Search & Solve (Hitbullseye)"),
-            ("Alt+X / F4", "Clean All (Reset Q & A)"),
+            ("Alt+7 / Alt+6", "Text Question / SQL Solve"),
             ("Alt+8 / Alt+9", "DSA / FullStack Code Solve"),
+            ("Alt+G", "Toggle Ghost Typing (Code & Text)"),
+            ("Alt+X / F4", "Clean All (Reset Q & A)"),
             ("Alt+S / Alt+B", "Screen Snap / Add to Buffer"),
             ("Alt+C / Alt+V", "Copy Solution / Sync Clipboard"),
-            ("Alt+D / F8", "Hide or Wake Overlay"),
+            ("Alt+D / F8", "Hide to Tray or Wake Window"),
             ("Alt+O / Alt+T", "Cycle Opacity / Toggle Stealth"),
         ]
         for keys, desc in shortcuts:
@@ -1005,6 +1057,9 @@ class Modern3x4CodingAssistant:
                 keyboard.add_hotkey('f2', lambda: self.root.after(0, lambda: self.trigger_solve("hitbullseye")), suppress=False)
                 keyboard.add_hotkey('alt+8', lambda: self.root.after(0, lambda: self.trigger_solve("dsa")), suppress=False)
                 keyboard.add_hotkey('alt+9', lambda: self.root.after(0, lambda: self.trigger_solve("fullstack")), suppress=False)
+                keyboard.add_hotkey('alt+7', lambda: self.root.after(0, lambda: self.trigger_solve("text")), suppress=False)
+                keyboard.add_hotkey('alt+6', lambda: self.root.after(0, lambda: self.trigger_solve("sql")), suppress=False)
+                keyboard.add_hotkey('alt+g', lambda: self.root.after(0, self.toggle_ghost_typing), suppress=False)
 
                 # Screen & Clipboard (Alt+S, Alt+B, Alt+C, Alt+V)
                 keyboard.add_hotkey('alt+s', lambda: self.root.after(0, self.snap_screen_to_preview), suppress=False)
@@ -1062,6 +1117,19 @@ class Modern3x4CodingAssistant:
                     if (alt and k9_down) and can_fire("fs"):
                         self.root.after(0, lambda: self.trigger_solve("fullstack"))
 
+                    # 4b. Text Question: Alt+7, SQL: Alt+6, Ghost Typing: Alt+G
+                    k7_down = (user32.GetAsyncKeyState(VK_7) & 0x8000) != 0
+                    if (alt and k7_down) and can_fire("text_q"):
+                        self.root.after(0, lambda: self.trigger_solve("text"))
+
+                    k6_down = (user32.GetAsyncKeyState(VK_6) & 0x8000) != 0
+                    if (alt and k6_down) and can_fire("sql_q"):
+                        self.root.after(0, lambda: self.trigger_solve("sql"))
+
+                    g_down = (user32.GetAsyncKeyState(VK_G) & 0x8000) != 0
+                    if (alt and g_down) and can_fire("ghost"):
+                        self.root.after(0, self.toggle_ghost_typing)
+
                     # 5. Snap Screen: Alt+S
                     s_down = (user32.GetAsyncKeyState(VK_S) & 0x8000) != 0
                     if (alt and s_down) and can_fire("snap"):
@@ -1108,6 +1176,7 @@ class Modern3x4CodingAssistant:
             icon_path=ico_path if os.path.exists(ico_path) else None,
             on_toggle=lambda: self.root.after(0, self.toggle_visibility),
             on_minimize=lambda: self.root.after(0, lambda: self.minimize_to_tray(notify=True)),
+            on_ghost=lambda: self.root.after(0, self.toggle_ghost_typing),
             on_clean=lambda: self.root.after(0, self.clean_all),
             on_terminal=lambda: self.root.after(0, self.open_terminal_cli),
             on_about=lambda: self.root.after(0, self.open_about_from_tray),
@@ -1367,6 +1436,9 @@ class Modern3x4CodingAssistant:
         Wipes question text, screenshots, thumbnails, solution text,
         multi-part buffer, and resets clipboard tracking.
         """
+        self.stop_ghost_typing(silent=True)
+        self.last_solve_category = None
+
         # 1. Clear question text
         self.q_text.delete("1.0", tk.END)
 
@@ -1409,10 +1481,98 @@ class Modern3x4CodingAssistant:
 
     def clear_answer(self):
         """Clears only the solution text."""
+        self.stop_ghost_typing(silent=True)
+        self.last_solve_category = None
         self.a_text.delete("1.0", tk.END)
         self.a_meta_lbl.config(text="")
         self.last_solution_copied = ""
         self.set_process("Cleared solution", state="ready")
+
+    # =======================================================
+    # GHOST TYPING (Key-by-Key Coding & Text Output)
+    # =======================================================
+    def _get_own_hwnds(self):
+        try:
+            hwnd = self.root.winfo_id()
+            parent = user32.GetParent(hwnd) or hwnd
+            return {hwnd, parent}
+        except Exception:
+            return set()
+
+    def _on_escape_key(self):
+        if self.ghost_typer.is_active:
+            self.stop_ghost_typing()
+        else:
+            self.clean_all()
+
+    def _is_ghost_eligible(self, solution_text: str) -> tuple[bool, str]:
+        if not solution_text:
+            return False, "No coding or text solution loaded to Ghost Type."
+        if self.last_solve_category in ("hitbullseye", "mcq"):
+            return False, "Ghost Typing is only for coding & text questions (disabled for MCQ)."
+        stripped = solution_text.lstrip()
+        if self.last_solve_category is None and (
+            stripped.startswith("🎯 ANSWER:") or stripped.startswith("Answer:")
+        ):
+            return False, "Ghost Typing is only for coding & text questions (disabled for MCQ)."
+        if self.last_solve_category not in ("dsa", "fullstack", "sql", "text", None):
+            return False, "Ghost Typing is only for coding & text questions."
+        return True, ""
+
+    def toggle_ghost_typing(self):
+        """Arms or stops Ghost Typing for coding and text answers (Alt+G)."""
+        if self.ghost_typer.is_active:
+            self.stop_ghost_typing()
+            return
+
+        solution = self.a_text.get("1.0", tk.END).strip()
+        ok, err_msg = self._is_ghost_eligible(solution)
+        if not ok:
+            self.set_process(f"👻 {err_msg}", state="error")
+            return
+
+        self.a_text.tag_remove("ghost_done", "1.0", tk.END)
+        if self.ghost_typer.start(solution):
+            total = len(solution.replace("\r\n", "\n").replace("\r", "\n"))
+            self.btn_ghost.config(
+                text=f"👻 Ghost: ON (0/{total})\n[Type a-z/1-9 • Esc Stop]",
+                bg="#059669",
+                fg="#ffffff",
+            )
+            self.set_process(f"👻 Ghost Typing ARMED ({total} chars) • Type a-z or 1-9 anywhere", state="ready")
+
+    def stop_ghost_typing(self, silent: bool = False):
+        was_active = self.ghost_typer.is_active
+        self.ghost_typer.stop(cancelled=True, notify=not silent)
+        self.a_text.tag_remove("ghost_done", "1.0", tk.END)
+        self.btn_ghost.config(
+            text="👻 Ghost Type: OFF\n[Alt+G • Code/Text]",
+            bg="#312e81",
+            fg="#c7d2fe",
+        )
+        if was_active and not silent:
+            self.set_process("👻 Ghost Typing stopped", state="ready")
+
+    def _on_ghost_progress(self, idx: int, total: int):
+        try:
+            self.btn_ghost.config(text=f"👻 Ghost: ON ({idx}/{total})\n[Type a-z/1-9 • Esc Stop]")
+            self.a_text.tag_remove("ghost_done", "1.0", tk.END)
+            self.a_text.tag_add("ghost_done", "1.0", f"1.0+{idx}c")
+            self.a_text.see(f"1.0+{idx}c")
+        except Exception:
+            pass
+
+    def _on_ghost_finished(self, cancelled: bool):
+        self.btn_ghost.config(
+            text="👻 Ghost Type: OFF\n[Alt+G • Code/Text]",
+            bg="#312e81",
+            fg="#c7d2fe",
+        )
+        if cancelled:
+            self.a_text.tag_remove("ghost_done", "1.0", tk.END)
+            self.set_process("👻 Ghost Typing cancelled", state="ready")
+        else:
+            self.set_process("✓ Ghost Typing finished typing full solution!", state="ready")
 
     def copy_code(self):
         """Copies solution text/code to system clipboard (Alt+C)."""
@@ -1517,6 +1677,8 @@ class Modern3x4CodingAssistant:
         threading.Thread(target=worker, daemon=True).start()
 
     def _display_solution(self, result: str, model_used: str, duration: float, category: str):
+        self.stop_ghost_typing(silent=True)
+        self.last_solve_category = category
         if not self.is_visible:
             self.wake_up()
         self.a_text.delete("1.0", tk.END)
@@ -1527,7 +1689,16 @@ class Modern3x4CodingAssistant:
             self.format_mcq_answer_highlight()
 
         self.a_meta_lbl.config(text=f"⏱ {duration:.1f}s • {model_used}")
-        self.set_process(f"[3/3] Completed in {duration:.1f}s • Ready [Alt+X to Clean | Alt+H to Solve]", state="ready")
+        if category in ("dsa", "fullstack", "sql", "text"):
+            self.set_process(
+                f"[3/3] Completed in {duration:.1f}s • Alt+G Ghost Type | Alt+X Clean",
+                state="ready",
+            )
+        else:
+            self.set_process(
+                f"[3/3] Completed in {duration:.1f}s • Ready [Alt+X Clean | Alt+H Solve]",
+                state="ready",
+            )
 
     def format_mcq_answer_highlight(self):
         """Highlights ANSWER and EXPLANATION lines in the solution text."""
@@ -1546,6 +1717,11 @@ class Modern3x4CodingAssistant:
             pass
 
     def on_close(self):
+        if self.ghost_typer:
+            try:
+                self.ghost_typer.shutdown()
+            except Exception:
+                pass
         if self.tray_icon:
             try:
                 self.tray_icon.stop()

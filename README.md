@@ -24,12 +24,13 @@ python cli.py -m hitbullseye --image screenshot.png
 ```
 
 Interactive commands inside `cli.py`:
-- `/mode <hitbullseye|mcq|dsa|fullstack|sql>` — switch solver mode
+- `/mode <hitbullseye|mcq|dsa|fullstack|sql|text>` — switch solver mode
 - `/multi` — enter multi-line question (end with `.`)
 - `/paste` — solve from clipboard text or image
 - `/snap` — capture full screen and solve
 - `/img <path>` — solve from an image file
 - `/copy` — copy last solution to clipboard
+- `/ghost` — arm Ghost Typing for last coding/text solution (`a-z`/`1-9` types output, `Esc` stops)
 - `/clear` — clear terminal screen
 - `/about` — show About info
 - `/exit` — quit
@@ -41,6 +42,7 @@ Interactive commands inside `cli.py`:
 - **System Tray Mode (`tray_icon.py`)**: Runs unobtrusively in the Windows notification area with a right-click menu (`Show/Hide`, `Minimize to Tray`, `Clean All`, `Open Terminal CLI`, `About`, `Exit`). Left-click the tray icon anytime to toggle the window.
 - **Minimize to Tray**: Clicking the window minimize button (`_`), the **`🗕 Tray`** footer button, or pressing **`Alt+D` / `F8`** hides the window into the system tray while keeping background hotkeys active. Launch straight to tray via `start_tray.bat` (`pythonw3.13 app.py --tray`).
 - **Floating Assistant Window**: Compact 3:4 always-on-top window—drag by the header bar, snap across corners via **`📌 Corner`**, cycle size presets (`📐 3:4`), or adjust transparency (`Alt+O`).
+- **Ghost Typing (`Alt+G` — Coding & Text Only)**: When armed on a coding (`DSA`, `FullStack`, `SQL`) or `Text Q` solution, pressing any key `a–z` or `1–9` types the next character of the generated solution (`Esc` stops). Disabled for MCQ answers.
 - **Instant Solve & Clean**: Press **`Alt+H` / `F2`** to solve or **`Alt+X` / `F4`** to wipe question text, preview image, buffer, and solution.
 
 ### ⌨️ Overlay Shortcut Keys Reference
@@ -48,9 +50,11 @@ Interactive commands inside `cli.py`:
 | Shortcut | Action | Scope |
 | :--- | :--- | :--- |
 | **`Alt+H`** or **`F2`** | **🎯 MCQ Search & Solve** | **Global** |
-| **`Alt+X`** or **`F4`** | **🧹 Clean All (Wipe Question & Solution)** | **Global** |
+| **`Alt+7`** / **`Alt+6`** | **📝 Text Question / 🗄️ SQL Solve** | **Global** |
 | **`Alt+8`** | **⚡ DSA Coding Solve** | **Global** |
 | **`Alt+9`** | **🌐 FullStack Web Solve** | **Global** |
+| **`Alt+G`** | **👻 Toggle Ghost Typing (Coding & Text Only)** | **Global** |
+| **`Alt+X`** or **`F4`** | **🧹 Clean All (Wipe Question & Solution)** | **Global** |
 | **`Alt+S`** | **📸 Screen Snapshot to Preview** | **Global** |
 | **`Alt+C`** | **📋 Copy Code / Solution** | **Global** |
 | **`Alt+B`** | **➕ Add Screenshot to Multi-part Buffer** | **Global** |

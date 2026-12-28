@@ -2,6 +2,7 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
 import time
 from typing import Optional
 
@@ -9,6 +10,7 @@ from PIL import Image, ImageGrab
 
 from ai_solver import GeminiSolver
 from config import SYSTEM_PROMPTS
+from ghost_typer import GhostTyper
 from screen_capture import capture_full_screen
 
 REPO_URL = "https://github.com/PRUDHVI0143/ai_copilot"
@@ -86,6 +88,7 @@ def print_help():
         "  /snap                Capture full screen and solve\n"
         "  /img <path>          Solve from a local image file\n"
         "  /copy                Copy last solution to clipboard\n"
+        "  /ghost               Ghost-type last coding/text solution on a-z / 1-9 keys\n"
         "  /clear               Clear terminal screen\n"
         "  /about               Show About info\n"
         "  /help                Show this help\n"
@@ -134,10 +137,49 @@ def read_multiline_input() -> str:
     return "\n".join(lines).strip()
 
 
+def run_ghost_typing_cli(solution: str, mode: str):
+    """Arms Ghost Typing in terminal mode for coding/text solutions until finished or Esc."""
+    if not solution:
+        print("[!] No solution loaded. Solve a coding or text question first.")
+        return
+    if mode in ("hitbullseye", "mcq"):
+        print("[!] Ghost Typing is only for coding and text questions (disabled for MCQ).")
+        return
+
+    done_event = threading.Event()
+    cancelled_flag = [False]
+
+    def on_finish(cancelled: bool):
+        cancelled_flag[0] = cancelled
+        done_event.set()
+
+    typer = GhostTyper(on_finish=on_finish)
+    typer.start(solution)
+    print(
+        f"\n[👻] Ghost Typing ARMED ({len(solution)} chars, mode: {mode}).\n"
+        "     Click into your editor/textbox and type any a-z or 1-9 key.\n"
+        "     Press Esc (anywhere) or Ctrl+C here to stop."
+    )
+    try:
+        while not done_event.wait(0.2):
+            pass
+    except KeyboardInterrupt:
+        cancelled_flag[0] = True
+        typer.stop(cancelled=True, notify=False)
+    finally:
+        typer.shutdown()
+
+    if cancelled_flag[0]:
+        print("\n[👻] Ghost Typing stopped.")
+    else:
+        print("\n[✓] Ghost Typing finished typing full solution.")
+
+
 def interactive_loop(solver: GeminiSolver, initial_mode: str):
     """Runs the interactive terminal prompt loop."""
     mode = initial_mode
     last_solution = ""
+    last_mode = initial_mode
     print(f"AI Copilot Terminal CLI • Mode: [{mode}] • Type /help for commands.")
 
     while True:
@@ -169,6 +211,9 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str):
             else:
                 print("[!] Nothing to copy or clipboard unavailable.")
             continue
+        if lower == "/ghost":
+            run_ghost_typing_cli(last_solution, last_mode)
+            continue
         if lower.startswith("/mode"):
             parts = raw.split(maxsplit=1)
             if len(parts) == 2 and parts[1].strip().lower() in VALID_MODES:
@@ -181,18 +226,21 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str):
             prompt = read_multiline_input()
             if prompt:
                 last_solution = solve_once(solver, mode, prompt=prompt)
+                last_mode = mode
             continue
         if lower == "/paste":
             txt = read_clipboard_text()
             if txt:
                 print(f"[*] Loaded {len(txt)} chars from clipboard.")
                 last_solution = solve_once(solver, mode, prompt=txt)
+                last_mode = mode
                 continue
             try:
                 img = ImageGrab.grabclipboard()
                 if isinstance(img, Image.Image):
                     print(f"[*] Loaded image [{img.width}x{img.height}] from clipboard.")
                     last_solution = solve_once(solver, mode, image=img)
+                    last_mode = mode
                     continue
             except Exception:
                 pass
@@ -203,6 +251,7 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str):
                 img = capture_full_screen()
                 print(f"[*] Captured screen [{img.width}x{img.height}].")
                 last_solution = solve_once(solver, mode, image=img)
+                last_mode = mode
             except Exception as e:
                 print(f"[!] Screen capture failed: {e}")
             continue
@@ -216,11 +265,13 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str):
                 with Image.open(path) as im:
                     img = im.copy()
                 last_solution = solve_once(solver, mode, image=img)
+                last_mode = mode
             except Exception as e:
                 print(f"[!] Failed to open image: {e}")
             continue
 
         last_solution = solve_once(solver, mode, prompt=raw)
+        last_mode = mode
 
 
 def main():

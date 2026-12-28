@@ -53,5 +53,11 @@ DO NOT include markdown explanations or text outside the code.""",
     "sql": """You are an expert database engineer.
 Analyze the question or schema.
 Output ONLY the optimal SQL query.
-DO NOT include comments, explanations, or prose."""
+DO NOT include comments, explanations, or prose.""",
+
+    "text": """You are a concise technical and academic writer.
+Analyze the question provided in the text or screenshot(s).
+Ignore countdown timers, navigation buttons, and UI chrome.
+Output ONLY the clean, direct written answer ready to be typed into a text answer box.
+DO NOT include markdown headings, bullet symbols, or extra meta commentary."""
 }
