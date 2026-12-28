@@ -43,12 +43,23 @@ class GeminiSolver:
         self.api_key = api_key.strip()
         self._init_client()
 
+    def build_system_instruction(self, category: str, language: str = "Auto") -> str:
+        """Builds the system prompt, enforcing a specific coding language when selected."""
+        system_instruction = SYSTEM_PROMPTS.get(category, SYSTEM_PROMPTS.get("hitbullseye", SYSTEM_PROMPTS["dsa"]))
+        if language and language != "Auto" and category in ("dsa", "fullstack"):
+            system_instruction += (
+                f"\nIMPORTANT: Write the complete solution strictly in {language}. "
+                f"Output ONLY raw executable {language} code with zero comments."
+            )
+        return system_instruction
+
     def solve(
         self, 
         category: str = "hitbullseye", 
         user_prompt: str = "", 
         images: Optional[Union[Image.Image, List[Image.Image]]] = None,
-        progress_cb=None
+        progress_cb=None,
+        language: str = "Auto"
     ) -> tuple[str, str, float]:
         """
         Submits the coding or test question (image(s) and/or text) to Google Gemini.
@@ -64,7 +75,7 @@ class GeminiSolver:
                 0.0
             )
 
-        system_instruction = SYSTEM_PROMPTS.get(category, SYSTEM_PROMPTS.get("hitbullseye", SYSTEM_PROMPTS["dsa"]))
+        system_instruction = self.build_system_instruction(category, language)
 
         contents = []
         if images is not None:
@@ -80,6 +91,8 @@ class GeminiSolver:
                     "Please analyze this test question and options from the screenshot. "
                     "Identify the single correct answer and provide quick steps/reasons."
                 )
+            elif language and language != "Auto" and category in ("dsa", "fullstack"):
+                prompt_text = f"Please analyze this coding question and provide the complete, optimal solution in {language}."
             else:
                 prompt_text = "Please analyze this coding question and provide the complete, optimal solution."
         contents.append(prompt_text)

@@ -25,8 +25,8 @@
 
 | File | Purpose |
 | :--- | :--- |
-| `cli.py` | Interactive and one-shot Terminal CLI interface (including `/ghost` typing) |
-| `app.py` | 3:4 floating assistant window, minimize-to-tray integration, Ghost Typing (`Alt+G`), global hotkeys, clipboard monitor, quota tracker, and in-app About page |
+| `cli.py` | Interactive and one-shot Terminal CLI interface (including `/lang` selector and `/ghost` typing) |
+| `app.py` | 3:4 floating assistant window, language selector (`Alt+L`), minimize-to-tray integration, Ghost Typing (`Alt+G`), global hotkeys, clipboard monitor, quota tracker, and in-app About page |
 | `ghost_typer.py` | Win32 low-level keyboard hook & `SendInput` character-by-character typer for coding & text answers |
 | `tray_icon.py` | Native Win32 system tray icon, notification balloon, and right-click context menu |
 | `ai_solver.py` | Google Gemini client (`GeminiSolver`) loading `.env` locally with automatic model-pool rotation (`gemini-3.5-flash-lite` → `gemini-3.5-flash` → `gemini-flash-latest` → `gemini-2.5-flash`) |

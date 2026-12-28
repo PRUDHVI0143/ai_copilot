@@ -3,6 +3,22 @@ import os
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
+LANGUAGE_OPTIONS = ["Auto", "Python", "Java", "C", "C++", "JavaScript"]
+
+LANGUAGE_ALIASES = {
+    "auto": "Auto",
+    "python": "Python",
+    "py": "Python",
+    "python3": "Python",
+    "java": "Java",
+    "c": "C",
+    "c++": "C++",
+    "cpp": "C++",
+    "javascript": "JavaScript",
+    "js": "JavaScript",
+    "node": "JavaScript",
+}
+
 # Pool of free-tier compatible models for seamless rotation to prevent quota exhaustion
 MODEL_CANDIDATES = [
     "gemini-3.5-flash-lite",

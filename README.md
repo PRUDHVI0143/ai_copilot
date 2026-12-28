@@ -17,7 +17,8 @@ python cli.py
 # or launch via start_terminal.bat
 
 # One-shot question in terminal
-python cli.py -m dsa "Write binary search in Python"
+python cli.py -m dsa -l java "Write binary search"
+python cli.py -m dsa -l cpp "Two sum optimal"
 python cli.py -m hitbullseye "What is 15% of 240?"
 python cli.py -m mcq --clipboard --copy
 python cli.py -m hitbullseye --image screenshot.png
@@ -25,7 +26,8 @@ python cli.py -m hitbullseye --image screenshot.png
 
 Interactive commands inside `cli.py`:
 - `/mode <hitbullseye|mcq|dsa|fullstack|sql|text>` — switch solver mode
-- `/multi` — enter multi-line question (end with `.`)
+- `/lang <auto|python|java|c|c++|javascript>` — select coding output language
+- `/multi` — enter multi-line input (end with `.`)
 - `/paste` — solve from clipboard text or image
 - `/snap` — capture full screen and solve
 - `/img <path>` — solve from an image file
@@ -53,6 +55,7 @@ Interactive commands inside `cli.py`:
 | **`Alt+7`** / **`Alt+6`** | **📝 Text Question / 🗄️ SQL Solve** | **Global** |
 | **`Alt+8`** | **⚡ DSA Coding Solve** | **Global** |
 | **`Alt+9`** | **🌐 FullStack Web Solve** | **Global** |
+| **`Alt+L`** | **💻 Cycle Output Language (`Auto` / `Python` / `Java` / `C` / `C++` / `JS`)** | **Global** |
 | **`Alt+G`** | **👻 Toggle Ghost Typing (Coding & Text Only)** | **Global** |
 | **`Alt+X`** or **`F4`** | **🧹 Clean All (Wipe Question & Solution)** | **Global** |
 | **`Alt+S`** | **📸 Screen Snapshot to Preview** | **Global** |

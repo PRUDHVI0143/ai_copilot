@@ -9,7 +9,7 @@ from typing import Optional
 from PIL import Image, ImageGrab
 
 from ai_solver import GeminiSolver
-from config import SYSTEM_PROMPTS
+from config import LANGUAGE_ALIASES, LANGUAGE_OPTIONS, SYSTEM_PROMPTS
 from ghost_typer import GhostTyper
 from screen_capture import capture_full_screen
 
@@ -72,6 +72,7 @@ def print_about():
         "Version : 2.0\n"
         f"GitHub  : {REPO_URL}\n"
         f"Modes   : {', '.join(VALID_MODES)}\n"
+        f"Langs   : {', '.join(LANGUAGE_OPTIONS)}\n"
         "Engine  : Google Gemini Flash pool (loaded from local .env)\n"
         "Usage   : Run `python cli.py` for interactive mode or `python cli.py -h` for flags.\n"
     )
@@ -84,6 +85,7 @@ def print_help():
         "  <text>               Ask or paste a single-line question to solve\n"
         "  /multi               Enter multi-line input (end with a line containing '.')\n"
         f"  /mode <name>         Switch mode ({', '.join(VALID_MODES)})\n"
+        f"  /lang <name>         Set output language ({', '.join(LANGUAGE_OPTIONS)})\n"
         "  /paste               Read question text or image from clipboard and solve\n"
         "  /snap                Capture full screen and solve\n"
         "  /img <path>          Solve from a local image file\n"
@@ -96,20 +98,28 @@ def print_help():
     )
 
 
+def normalize_language(raw: str) -> Optional[str]:
+    """Normalizes user language inputs (e.g., py, cpp, js) to supported option names."""
+    return LANGUAGE_ALIASES.get(raw.strip().lower())
+
+
 def solve_once(
     solver: GeminiSolver,
     mode: str,
     prompt: str = "",
     image: Optional[Image.Image] = None,
     auto_copy: bool = False,
+    language: str = "Auto",
 ) -> str:
     """Submits a query to GeminiSolver and prints the result to stdout."""
-    print(f"\n[*] Solving in [{mode}] mode...")
+    lang_label = f" • {language}" if language != "Auto" and mode in ("dsa", "fullstack") else ""
+    print(f"\n[*] Solving in [{mode}{lang_label}] mode...")
     res, model_used, duration = solver.solve(
         category=mode,
         user_prompt=prompt,
         images=image,
         progress_cb=lambda msg: print(f"    {msg}"),
+        language=language,
     )
     output = strip_code_fences(res, mode)
     print(f"\n--- Solution ({model_used} • {duration:.2f}s) ---")
@@ -175,16 +185,18 @@ def run_ghost_typing_cli(solution: str, mode: str):
         print("\n[✓] Ghost Typing finished typing full solution.")
 
 
-def interactive_loop(solver: GeminiSolver, initial_mode: str):
+def interactive_loop(solver: GeminiSolver, initial_mode: str, initial_lang: str = "Auto"):
     """Runs the interactive terminal prompt loop."""
     mode = initial_mode
+    language = initial_lang
     last_solution = ""
     last_mode = initial_mode
-    print(f"AI Copilot Terminal CLI • Mode: [{mode}] • Type /help for commands.")
+    print(f"AI Copilot Terminal CLI • Mode: [{mode}] • Lang: [{language}] • Type /help for commands.")
 
     while True:
         try:
-            raw = input(f"\n[{mode}]> ").strip()
+            tag = f"{mode}|{language}" if language != "Auto" else mode
+            raw = input(f"\n[{tag}]> ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nExiting.")
             break
@@ -222,24 +234,33 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str):
             else:
                 print(f"[!] Available modes: {', '.join(VALID_MODES)}")
             continue
+        if lower.startswith("/lang"):
+            parts = raw.split(maxsplit=1)
+            norm = normalize_language(parts[1]) if len(parts) == 2 else None
+            if norm:
+                language = norm
+                print(f"[*] Output language set to [{language}].")
+            else:
+                print(f"[!] Supported languages: {', '.join(LANGUAGE_OPTIONS)}")
+            continue
         if lower == "/multi":
             prompt = read_multiline_input()
             if prompt:
-                last_solution = solve_once(solver, mode, prompt=prompt)
+                last_solution = solve_once(solver, mode, prompt=prompt, language=language)
                 last_mode = mode
             continue
         if lower == "/paste":
             txt = read_clipboard_text()
             if txt:
                 print(f"[*] Loaded {len(txt)} chars from clipboard.")
-                last_solution = solve_once(solver, mode, prompt=txt)
+                last_solution = solve_once(solver, mode, prompt=txt, language=language)
                 last_mode = mode
                 continue
             try:
                 img = ImageGrab.grabclipboard()
                 if isinstance(img, Image.Image):
                     print(f"[*] Loaded image [{img.width}x{img.height}] from clipboard.")
-                    last_solution = solve_once(solver, mode, image=img)
+                    last_solution = solve_once(solver, mode, image=img, language=language)
                     last_mode = mode
                     continue
             except Exception:
@@ -250,7 +271,7 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str):
             try:
                 img = capture_full_screen()
                 print(f"[*] Captured screen [{img.width}x{img.height}].")
-                last_solution = solve_once(solver, mode, image=img)
+                last_solution = solve_once(solver, mode, image=img, language=language)
                 last_mode = mode
             except Exception as e:
                 print(f"[!] Screen capture failed: {e}")
@@ -264,13 +285,13 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str):
             try:
                 with Image.open(path) as im:
                     img = im.copy()
-                last_solution = solve_once(solver, mode, image=img)
+                last_solution = solve_once(solver, mode, image=img, language=language)
                 last_mode = mode
             except Exception as e:
                 print(f"[!] Failed to open image: {e}")
             continue
 
-        last_solution = solve_once(solver, mode, prompt=raw)
+        last_solution = solve_once(solver, mode, prompt=raw, language=language)
         last_mode = mode
 
 
@@ -286,6 +307,12 @@ def main():
         default="hitbullseye",
         help="Solver mode (default: hitbullseye)",
     )
+    parser.add_argument(
+        "-l",
+        "--lang",
+        default="Auto",
+        help="Output coding language: Auto, Python, Java, C, C++, JavaScript",
+    )
     parser.add_argument("-i", "--image", help="Path to question screenshot image")
     parser.add_argument("-s", "--screen", action="store_true", help="Capture full screen and solve")
     parser.add_argument("-c", "--clipboard", action="store_true", help="Read text/image from clipboard")
@@ -296,6 +323,11 @@ def main():
     if args.about:
         print_about()
         return
+
+    language = normalize_language(args.lang)
+    if not language:
+        print(f"[!] Unsupported language '{args.lang}'. Supported: {', '.join(LANGUAGE_OPTIONS)}")
+        sys.exit(1)
 
     solver = GeminiSolver()
     prompt_text = " ".join(args.prompt).strip()
@@ -317,9 +349,9 @@ def main():
                 sys.exit(1)
 
     if prompt_text or img is not None:
-        solve_once(solver, args.mode, prompt=prompt_text, image=img, auto_copy=args.copy)
+        solve_once(solver, args.mode, prompt=prompt_text, image=img, auto_copy=args.copy, language=language)
     else:
-        interactive_loop(solver, args.mode)
+        interactive_loop(solver, args.mode, initial_lang=language)
 
 
 if __name__ == "__main__":

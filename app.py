@@ -11,6 +11,7 @@ from tkinter import ttk, messagebox
 from PIL import Image, ImageTk, ImageGrab
 
 from ai_solver import GeminiSolver
+from config import LANGUAGE_OPTIONS
 from ghost_typer import GhostTyper
 from screen_capture import capture_full_screen, stitch_images_vertically
 from tray_icon import WindowsTrayIcon
@@ -46,6 +47,7 @@ VK_D = 0x44          # D
 VK_Q = 0x51          # Q
 VK_H = 0x48          # H (MCQ Search & Solve)
 VK_G = 0x47          # G (Ghost Typing Toggle)
+VK_L = 0x4C          # L (Language Selector)
 VK_M = 0x4D          # M
 VK_X = 0x58          # X
 VK_S = 0x53          # S
@@ -169,6 +171,9 @@ class Modern3x4CodingAssistant:
         self.last_copied_text = ""
         self.last_solution_copied = ""
         self.last_solve_category = None
+        self.language_options = list(LANGUAGE_OPTIONS)
+        self.current_lang_idx = 0
+        self.selected_language = self.language_options[0]
         self._tray_notified = False
         self.tray_icon = None
         self.ghost_typer = GhostTyper(
@@ -214,6 +219,8 @@ class Modern3x4CodingAssistant:
         self.root.bind("<Alt-Key-9>", lambda e: self.trigger_solve("fullstack"))
         self.root.bind("<Alt-Key-g>", lambda e: self.toggle_ghost_typing())
         self.root.bind("<Alt-Key-G>", lambda e: self.toggle_ghost_typing())
+        self.root.bind("<Alt-Key-l>", lambda e: self.cycle_language())
+        self.root.bind("<Alt-Key-L>", lambda e: self.cycle_language())
         self.root.bind("<Alt-Key-s>", lambda e: self.snap_screen_to_preview())
         self.root.bind("<Alt-Key-S>", lambda e: self.snap_screen_to_preview())
         self.root.bind("<Alt-Key-b>", lambda e: self.add_to_buffer())
@@ -357,6 +364,15 @@ class Modern3x4CodingAssistant:
         percent = int(opacity * 100)
         self.btn_opacity.config(text=f"👁️ {percent}%")
         self.set_process(f"Opacity set to {percent}% [Alt+O]", state="ready")
+
+    def cycle_language(self):
+        """Cycles coding output language (Auto, Python, Java, C, C++, JavaScript)."""
+        self.current_lang_idx = (self.current_lang_idx + 1) % len(self.language_options)
+        self.selected_language = self.language_options[self.current_lang_idx]
+        short_label = "JS" if self.selected_language == "JavaScript" else self.selected_language
+        fg_color = "#4ade80" if self.selected_language == "Auto" else "#facc15"
+        self.btn_lang.config(text=f"💻 Lang: {short_label} [Alt+L]", fg=fg_color)
+        self.set_process(f"Output language set to {self.selected_language} [Alt+L]", state="ready")
 
     def toggle_stealth_mode(self):
         """Toggles zero-focus-loss stealth mode."""
@@ -746,8 +762,18 @@ class Modern3x4CodingAssistant:
 
         tk.Label(a_title_box, text="💡 SOLUTION", font=("Segoe UI", 8, "bold"), bg=self.c_card, fg="#86efac").pack(side=tk.LEFT)
         
-        self.pure_code_badge = tk.Label(a_title_box, text="[Hitbullseye & Code Copilot]", font=("Segoe UI", 7), bg="#1e293b", fg="#4ade80", padx=4, pady=1)
-        self.pure_code_badge.pack(side=tk.LEFT, padx=(5, 0))
+        self.btn_lang = self.create_btn(
+            a_title_box,
+            "💻 Lang: Auto [Alt+L]",
+            self.cycle_language,
+            bg="#1e293b",
+            fg="#4ade80",
+            hover_bg="#334155",
+            font=("Segoe UI", 7, "bold"),
+            padx=5,
+            pady=1,
+        )
+        self.btn_lang.pack(side=tk.LEFT, padx=(5, 0))
 
         # Timing / Model Meta
         self.a_meta_lbl = tk.Label(a_header, text="", font=("Segoe UI", 8), bg=self.c_card, fg=self.c_text_dim)
@@ -973,6 +999,7 @@ class Modern3x4CodingAssistant:
             ("Alt+H / F2", "MCQ Search & Solve (Hitbullseye)"),
             ("Alt+7 / Alt+6", "Text Question / SQL Solve"),
             ("Alt+8 / Alt+9", "DSA / FullStack Code Solve"),
+            ("Alt+L", "Cycle Output Lang (Auto/Py/Java/C/C++/JS)"),
             ("Alt+G", "Toggle Ghost Typing (Code & Text)"),
             ("Alt+X / F4", "Clean All (Reset Q & A)"),
             ("Alt+S / Alt+B", "Screen Snap / Add to Buffer"),
@@ -1060,6 +1087,7 @@ class Modern3x4CodingAssistant:
                 keyboard.add_hotkey('alt+7', lambda: self.root.after(0, lambda: self.trigger_solve("text")), suppress=False)
                 keyboard.add_hotkey('alt+6', lambda: self.root.after(0, lambda: self.trigger_solve("sql")), suppress=False)
                 keyboard.add_hotkey('alt+g', lambda: self.root.after(0, self.toggle_ghost_typing), suppress=False)
+                keyboard.add_hotkey('alt+l', lambda: self.root.after(0, self.cycle_language), suppress=False)
 
                 # Screen & Clipboard (Alt+S, Alt+B, Alt+C, Alt+V)
                 keyboard.add_hotkey('alt+s', lambda: self.root.after(0, self.snap_screen_to_preview), suppress=False)
@@ -1129,6 +1157,10 @@ class Modern3x4CodingAssistant:
                     g_down = (user32.GetAsyncKeyState(VK_G) & 0x8000) != 0
                     if (alt and g_down) and can_fire("ghost"):
                         self.root.after(0, self.toggle_ghost_typing)
+
+                    l_down = (user32.GetAsyncKeyState(VK_L) & 0x8000) != 0
+                    if (alt and l_down) and can_fire("lang"):
+                        self.root.after(0, self.cycle_language)
 
                     # 5. Snap Screen: Alt+S
                     s_down = (user32.GetAsyncKeyState(VK_S) & 0x8000) != 0
@@ -1651,9 +1683,11 @@ class Modern3x4CodingAssistant:
             self.wake_up()
 
         cat_display = "Hitbullseye MCQ" if category == "hitbullseye" else category.upper()
-        self.set_process(f"[2/3] ⚡ Searching & Solving with Gemini ({cat_display})...", state="busy")
+        lang_suffix = f" • {self.selected_language}" if category in ("dsa", "fullstack") and self.selected_language != "Auto" else ""
+        self.set_process(f"[2/3] ⚡ Searching & Solving with Gemini ({cat_display}{lang_suffix})...", state="busy")
 
         q_prompt = self.q_text.get("1.0", tk.END).strip()
+        lang_choice = self.selected_language
 
         def worker():
             start_t = time.time()
@@ -1661,7 +1695,8 @@ class Modern3x4CodingAssistant:
                 category=category, 
                 user_prompt=q_prompt, 
                 images=images_to_send if images_to_send else None,
-                progress_cb=lambda msg: self.root.after(0, lambda: self.set_process(f"[2/3] ⚡ {msg}", state="busy"))
+                progress_cb=lambda msg: self.root.after(0, lambda: self.set_process(f"[2/3] ⚡ {msg}", state="busy")),
+                language=lang_choice,
             )
 
             # Strip code markdown fences if in coding mode
