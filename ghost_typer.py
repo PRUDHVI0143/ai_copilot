@@ -2,7 +2,7 @@ import ctypes
 from ctypes import wintypes
 import queue
 import threading
-from typing import Callable, Iterable, Optional, Set
+from typing import Callable, Iterable, List, Optional, Set, Tuple
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -27,10 +27,14 @@ VK_SHIFT = 0x10
 VK_CONTROL = 0x11
 VK_MENU = 0x12
 VK_ESCAPE = 0x1B
+VK_END = 0x23
+VK_DOWN = 0x28
 VK_LWIN = 0x5B
 VK_RWIN = 0x5C
 
 GHOST_MAGIC_EXTRA = 0x47485354  # 'GHST' marker to ignore our own injected keys
+
+GHOST_PROFILES = ["Smart IDE", "Indent Only", "Plain"]
 
 LRESULT = ctypes.c_ssize_t
 ULONG_PTR = ctypes.c_size_t
@@ -109,6 +113,10 @@ user32.PostThreadMessageW.argtypes = [wintypes.DWORD, wintypes.UINT, wintypes.WP
 kernel32.GetCurrentThreadId.restype = wintypes.DWORD
 
 
+ActionOp = Tuple[str, object]
+GhostStep = Tuple[int, List[ActionOp]]
+
+
 def is_ghost_trigger_vk(vk_code: int) -> bool:
     """Matches alphanumeric keys a-z and 0-9 (including numpad digits)."""
     if 0x41 <= vk_code <= 0x5A:  # A-Z
@@ -127,6 +135,19 @@ def _send_vk(vk: int):
     up.union.ki = KEYBDINPUT(wVk=vk, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=GHOST_MAGIC_EXTRA)
     arr = (INPUT * 2)(down, up)
     user32.SendInput(2, arr, ctypes.sizeof(INPUT))
+
+
+def _send_shift_tab():
+    s_down = INPUT(type=INPUT_KEYBOARD)
+    s_down.union.ki = KEYBDINPUT(wVk=VK_SHIFT, wScan=0, dwFlags=0, time=0, dwExtraInfo=GHOST_MAGIC_EXTRA)
+    t_down = INPUT(type=INPUT_KEYBOARD)
+    t_down.union.ki = KEYBDINPUT(wVk=VK_TAB, wScan=0, dwFlags=0, time=0, dwExtraInfo=GHOST_MAGIC_EXTRA)
+    t_up = INPUT(type=INPUT_KEYBOARD)
+    t_up.union.ki = KEYBDINPUT(wVk=VK_TAB, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=GHOST_MAGIC_EXTRA)
+    s_up = INPUT(type=INPUT_KEYBOARD)
+    s_up.union.ki = KEYBDINPUT(wVk=VK_SHIFT, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=GHOST_MAGIC_EXTRA)
+    arr = (INPUT * 4)(s_down, t_down, t_up, s_up)
+    user32.SendInput(4, arr, ctypes.sizeof(INPUT))
 
 
 def send_unicode_char(ch: str):
@@ -161,11 +182,185 @@ def send_unicode_char(ch: str):
         user32.SendInput(len(inputs), arr, ctypes.sizeof(INPUT))
 
 
+def _execute_ops(ops: List[ActionOp]):
+    for kind, val in ops:
+        if kind == "char":
+            send_unicode_char(val)
+        elif kind == "vk":
+            _send_vk(val)
+        elif kind == "shift_tab":
+            _send_shift_tab()
+        elif kind == "step_close_brace":
+            # Moves past the editor's auto-inserted '}' on the line below
+            _send_vk(VK_DOWN)
+            _send_vk(VK_END)
+
+
+def _is_python_code(text: str, language: str) -> bool:
+    if language == "Python":
+        return True
+    if language in ("Java", "C", "C++", "JavaScript"):
+        return False
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    has_braces = any("{" in ln or ln.endswith(";") for ln in lines)
+    has_py_kw = any(ln.startswith(("def ", "class ", "from ", "import ")) and not ln.endswith(";") for ln in lines)
+    return has_py_kw and not has_braces
+
+
+def _analyze_code_braces(line: str) -> Tuple[int, int]:
+    """
+    Counts unmatched '{' opened and leading '}' closed on a line outside strings/comments.
+    Returns (leading_closes, net_trailing_opens).
+    """
+    in_str = None
+    escaped = False
+    depth = 0
+    leading_closes = 0
+    seen_non_close = False
+
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if escaped:
+            escaped = False
+            i += 1
+            continue
+        if in_str:
+            if ch == "\\":
+                escaped = True
+            elif ch == in_str:
+                in_str = None
+            i += 1
+            continue
+
+        if ch in ('"', "'", "`"):
+            seen_non_close = True
+            in_str = ch
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and line[i + 1] == "/":
+            break
+
+        if ch == "}" and not seen_non_close and depth == 0:
+            leading_closes += 1
+        elif ch == "{":
+            seen_non_close = True
+            depth += 1
+        elif ch == "}":
+            seen_non_close = True
+            if depth > 0:
+                depth -= 1
+        elif not ch.isspace():
+            seen_non_close = True
+        i += 1
+
+    return leading_closes, depth
+
+
+def compile_ghost_steps(text: str, profile: str = "Smart IDE", language: str = "Auto") -> List[GhostStep]:
+    """
+    Compiles solution text into keystroke-driven GhostStep operations.
+    - 'Plain': emits every character verbatim (best for Notepad / plain textboxes).
+    - 'Indent Only': avoids over-tabbing in auto-indenting editors while typing all braces.
+    - 'Smart IDE': avoids over-tabbing AND skips duplicate auto-closed '}' braces in IDEs/web editors.
+    """
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    if not normalized:
+        return []
+
+    if profile == "Plain":
+        return [(idx + 1, [("char", ch)]) for idx, ch in enumerate(normalized)]
+
+    lines = normalized.split("\n")
+    steps: List[GhostStep] = []
+
+    if _is_python_code(normalized, language):
+        indent_unit = 4
+        for ln in lines:
+            lead = len(ln) - len(ln.lstrip(" "))
+            if lead > 0:
+                indent_unit = min(lead, 4) if lead in (2, 4) else lead
+                break
+
+        editor_indent = 0
+        offset = 0
+        for idx, line in enumerate(lines):
+            stripped = line.lstrip(" \t")
+            lead_chars = len(line) - len(stripped)
+            prefix_ops: List[ActionOp] = []
+
+            if stripped:
+                actual_indent = sum(indent_unit if c == "\t" else 1 for c in line[:lead_chars])
+                if actual_indent < editor_indent:
+                    dedents = max(1, round((editor_indent - actual_indent) / max(1, indent_unit)))
+                    for _ in range(dedents):
+                        prefix_ops.append(("shift_tab", None))
+                elif actual_indent > editor_indent:
+                    # Add extra spaces only if previous line did not end with ':' (continuation)
+                    prev_stripped = lines[idx - 1].strip() if idx > 0 else ""
+                    if not prev_stripped.endswith(":"):
+                        for _ in range(actual_indent - editor_indent):
+                            prefix_ops.append(("char", " "))
+
+                for c_idx, ch in enumerate(stripped):
+                    pos = offset + lead_chars + c_idx + 1
+                    ops: List[ActionOp] = []
+                    if c_idx == 0 and prefix_ops:
+                        ops.extend(prefix_ops)
+                    ops.append(("char", ch))
+                    steps.append((pos, ops))
+
+                editor_indent = actual_indent + (indent_unit if stripped.endswith(":") else 0)
+
+            offset += len(line)
+            if idx < len(lines) - 1:
+                offset += 1
+                steps.append((offset, [("vk", VK_RETURN)]))
+        return steps
+
+    # Brace-language mode (Java, C, C++, JavaScript, SQL, etc.)
+    smart_close = profile == "Smart IDE"
+    open_multiline_braces = 0
+    offset = 0
+
+    for idx, line in enumerate(lines):
+        stripped = line.lstrip(" \t")
+        lead_len = len(line) - len(stripped)
+        leading_closes, net_opens = _analyze_code_braces(stripped)
+
+        if stripped:
+            closes_to_step = min(leading_closes, open_multiline_braces) if smart_close else 0
+            open_multiline_braces -= closes_to_step
+
+            for c_idx, ch in enumerate(stripped):
+                pos = offset + lead_len + c_idx + 1
+                if c_idx < closes_to_step and ch == "}":
+                    steps.append((pos, [("step_close_brace", None)]))
+                else:
+                    steps.append((pos, [("char", ch)]))
+
+            if smart_close and net_opens > 0 and idx < len(lines) - 1:
+                open_multiline_braces += net_opens
+
+        offset += len(line)
+        if idx < len(lines) - 1:
+            offset += 1
+            next_stripped = lines[idx + 1].lstrip(" \t")
+            next_closes, _ = _analyze_code_braces(next_stripped)
+            # In Smart IDE mode, skip the Enter right before an auto-closed '}' unless this line just opened '{'
+            if smart_close and open_multiline_braces > 0 and next_closes > 0 and net_opens == 0:
+                continue
+            steps.append((offset, [("vk", VK_RETURN)]))
+
+    return steps
+
+
 class GhostTyper:
     """
     Keystroke-driven output typer for coding and text solutions.
-    When armed, pressing any alphanumeric key (a-z, 0-9) types the next character
-    of the loaded solution into the active editor until finished or cancelled.
+    When armed, pressing any alphanumeric key (a-z, 0-9) runs the next step
+    of the compiled solution in the active editor until finished or cancelled.
     """
 
     def __init__(
@@ -180,10 +375,11 @@ class GhostTyper:
 
         self._lock = threading.Lock()
         self._active = False
-        self._text = ""
-        self._index = 0
+        self._total_chars = 0
+        self._steps: List[GhostStep] = []
+        self._step_index = 0
         self._suppressed_vks: Set[int] = set()
-        self._char_queue: queue.Queue[Optional[str]] = queue.Queue()
+        self._op_queue: queue.Queue[Optional[List[ActionOp]]] = queue.Queue()
 
         self._hook_handle = None
         self._hook_proc_ref = None
@@ -203,20 +399,26 @@ class GhostTyper:
         with self._lock:
             return self._active
 
-    def get_progress(self) -> tuple[int, int]:
+    def get_progress(self) -> Tuple[int, int]:
         with self._lock:
-            return self._index, len(self._text)
+            if not self._steps:
+                return 0, self._total_chars
+            if self._step_index == 0:
+                return 0, self._total_chars
+            return self._steps[self._step_index - 1][0], self._total_chars
 
-    def start(self, text: str) -> bool:
-        """Arms ghost typing with normalized text. Returns False if empty."""
+    def start(self, text: str, profile: str = "Smart IDE", language: str = "Auto") -> bool:
+        """Arms ghost typing with compiled keystroke steps. Returns False if empty."""
         normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-        if not normalized:
+        steps = compile_ghost_steps(normalized, profile=profile, language=language)
+        if not steps:
             return False
 
         self._drain_queue()
         with self._lock:
-            self._text = normalized
-            self._index = 0
+            self._total_chars = len(normalized)
+            self._steps = steps
+            self._step_index = 0
             self._suppressed_vks.clear()
             self._active = True
         return True
@@ -235,15 +437,15 @@ class GhostTyper:
     def shutdown(self):
         """Unhooks and shuts down background threads."""
         self._shutdown_flag = True
-        self.stop(cancelled=True)
-        self._char_queue.put(None)
+        self.stop(cancelled=True, notify=False)
+        self._op_queue.put(None)
         if self._hook_thread_id:
             user32.PostThreadMessageW(self._hook_thread_id, WM_QUIT, 0, 0)
 
     def _drain_queue(self):
-        while not self._char_queue.empty():
+        while not self._op_queue.empty():
             try:
-                self._char_queue.get_nowait()
+                self._op_queue.get_nowait()
             except queue.Empty:
                 break
 
@@ -264,10 +466,10 @@ class GhostTyper:
 
     def _sender_loop(self):
         while not self._shutdown_flag:
-            ch = self._char_queue.get()
-            if ch is None:
+            ops = self._op_queue.get()
+            if ops is None:
                 break
-            send_unicode_char(ch)
+            _execute_ops(ops)
 
     def _hook_loop(self):
         self._hook_thread_id = kernel32.GetCurrentThreadId()
@@ -276,7 +478,6 @@ class GhostTyper:
             if nCode >= 0 and lParam:
                 info = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
 
-                # Always pass through our own injected events or synthetic events
                 if info.dwExtraInfo == GHOST_MAGIC_EXTRA or (info.flags & LLKHF_INJECTED):
                     return user32.CallNextHookEx(self._hook_handle, nCode, wParam, lParam)
 
@@ -290,7 +491,6 @@ class GhostTyper:
                 if not active:
                     return user32.CallNextHookEx(self._hook_handle, nCode, wParam, lParam)
 
-                # Suppress matching key-up for any key-down we suppressed
                 if is_up:
                     with self._lock:
                         if vk in self._suppressed_vks:
@@ -299,7 +499,6 @@ class GhostTyper:
                     return user32.CallNextHookEx(self._hook_handle, nCode, wParam, lParam)
 
                 if is_down:
-                    # Esc disarms Ghost Typing cleanly
                     if vk == VK_ESCAPE:
                         with self._lock:
                             self._active = False
@@ -309,31 +508,29 @@ class GhostTyper:
                             self.on_finish(True)
                         return 1
 
-                    # Allow shortcuts (Alt+..., Ctrl+..., Win+...) and own window typing
                     if self._modifiers_down() or self._is_ignored_foreground():
                         return user32.CallNextHookEx(self._hook_handle, nCode, wParam, lParam)
 
                     if is_ghost_trigger_vk(vk):
-                        next_char = None
+                        step_ops = None
                         done_now = False
-                        idx = 0
+                        disp_pos = 0
                         total = 0
 
                         with self._lock:
-                            if self._active and self._index < len(self._text):
-                                next_char = self._text[self._index]
-                                self._index += 1
-                                idx = self._index
-                                total = len(self._text)
+                            if self._active and self._step_index < len(self._steps):
+                                disp_pos, step_ops = self._steps[self._step_index]
+                                self._step_index += 1
+                                total = self._total_chars
                                 self._suppressed_vks.add(vk)
-                                if self._index >= len(self._text):
+                                if self._step_index >= len(self._steps):
                                     self._active = False
                                     done_now = True
 
-                        if next_char is not None:
-                            self._char_queue.put(next_char)
+                        if step_ops is not None:
+                            self._op_queue.put(step_ops)
                             if self.on_progress:
-                                self.on_progress(idx, total)
+                                self.on_progress(disp_pos, total)
                             if done_now:
                                 with self._lock:
                                     self._suppressed_vks.clear()

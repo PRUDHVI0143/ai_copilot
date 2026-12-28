@@ -44,7 +44,7 @@ Interactive commands inside `cli.py`:
 - **System Tray Mode (`tray_icon.py`)**: Runs unobtrusively in the Windows notification area with a right-click menu (`Show/Hide`, `Minimize to Tray`, `Clean All`, `Open Terminal CLI`, `About`, `Exit`). Left-click the tray icon anytime to toggle the window.
 - **Minimize to Tray**: Clicking the window minimize button (`_`), the **`🗕 Tray`** footer button, or pressing **`Alt+D` / `F8`** hides the window into the system tray while keeping background hotkeys active. Launch straight to tray via `start_tray.bat` (`pythonw3.13 app.py --tray`).
 - **Floating Assistant Window**: Compact 3:4 always-on-top window—drag by the header bar, snap across corners via **`📌 Corner`**, cycle size presets (`📐 3:4`), or adjust transparency (`Alt+O`).
-- **Ghost Typing (`Alt+G` — Coding & Text Only)**: When armed on a coding (`DSA`, `FullStack`, `SQL`) or `Text Q` solution, pressing any key `a–z` or `1–9` types the next character of the generated solution (`Esc` stops). Disabled for MCQ answers.
+- **Ghost Typing (`Alt+G` — Coding & Text Only)**: When armed on a coding (`DSA`, `FullStack`, `SQL`) or `Text Q` solution, pressing any key `a–z` or `1–9` types the next character of the generated solution (`Esc` stops). Includes **`⚙️ Editor`** profiles (**`Smart IDE`** to prevent double tabs and extra auto-closed `}` braces, **`Indent Only`**, and **`Plain`**). Disabled for MCQ answers.
 - **Instant Solve & Clean**: Press **`Alt+H` / `F2`** to solve or **`Alt+X` / `F4`** to wipe question text, preview image, buffer, and solution.
 
 ### ⌨️ Overlay Shortcut Keys Reference

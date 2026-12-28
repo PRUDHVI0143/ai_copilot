@@ -90,7 +90,7 @@ def print_help():
         "  /snap                Capture full screen and solve\n"
         "  /img <path>          Solve from a local image file\n"
         "  /copy                Copy last solution to clipboard\n"
-        "  /ghost               Ghost-type last coding/text solution on a-z / 1-9 keys\n"
+        "  /ghost [mode]        Ghost-type coding/text output (ide | indent | plain)\n"
         "  /clear               Clear terminal screen\n"
         "  /about               Show About info\n"
         "  /help                Show this help\n"
@@ -147,7 +147,7 @@ def read_multiline_input() -> str:
     return "\n".join(lines).strip()
 
 
-def run_ghost_typing_cli(solution: str, mode: str):
+def run_ghost_typing_cli(solution: str, mode: str, language: str = "Auto", profile: Optional[str] = None):
     """Arms Ghost Typing in terminal mode for coding/text solutions until finished or Esc."""
     if not solution:
         print("[!] No solution loaded. Solve a coding or text question first.")
@@ -156,6 +156,7 @@ def run_ghost_typing_cli(solution: str, mode: str):
         print("[!] Ghost Typing is only for coding and text questions (disabled for MCQ).")
         return
 
+    chosen_profile = profile or ("Plain" if mode == "text" else "Smart IDE")
     done_event = threading.Event()
     cancelled_flag = [False]
 
@@ -164,9 +165,9 @@ def run_ghost_typing_cli(solution: str, mode: str):
         done_event.set()
 
     typer = GhostTyper(on_finish=on_finish)
-    typer.start(solution)
+    typer.start(solution, profile=chosen_profile, language=language)
     print(
-        f"\n[👻] Ghost Typing ARMED ({len(solution)} chars, mode: {mode}).\n"
+        f"\n[👻] Ghost Typing ARMED ({len(solution)} chars, mode: {mode}, profile: {chosen_profile}).\n"
         "     Click into your editor/textbox and type any a-z or 1-9 key.\n"
         "     Press Esc (anywhere) or Ctrl+C here to stop."
     )
@@ -223,8 +224,11 @@ def interactive_loop(solver: GeminiSolver, initial_mode: str, initial_lang: str 
             else:
                 print("[!] Nothing to copy or clipboard unavailable.")
             continue
-        if lower == "/ghost":
-            run_ghost_typing_cli(last_solution, last_mode)
+        if lower.startswith("/ghost"):
+            parts = raw.split(maxsplit=1)
+            prof_map = {"ide": "Smart IDE", "smart": "Smart IDE", "indent": "Indent Only", "plain": "Plain"}
+            prof = prof_map.get(parts[1].strip().lower()) if len(parts) == 2 else None
+            run_ghost_typing_cli(last_solution, last_mode, language=language, profile=prof)
             continue
         if lower.startswith("/mode"):
             parts = raw.split(maxsplit=1)

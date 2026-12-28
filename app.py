@@ -12,7 +12,7 @@ from PIL import Image, ImageTk, ImageGrab
 
 from ai_solver import GeminiSolver
 from config import LANGUAGE_OPTIONS
-from ghost_typer import GhostTyper
+from ghost_typer import GHOST_PROFILES, GhostTyper
 from screen_capture import capture_full_screen, stitch_images_vertically
 from tray_icon import WindowsTrayIcon
 
@@ -174,6 +174,9 @@ class Modern3x4CodingAssistant:
         self.language_options = list(LANGUAGE_OPTIONS)
         self.current_lang_idx = 0
         self.selected_language = self.language_options[0]
+        self.ghost_profiles = list(GHOST_PROFILES)
+        self.current_ghost_profile_idx = 0
+        self.selected_ghost_profile = self.ghost_profiles[0]
         self._tray_notified = False
         self.tray_icon = None
         self.ghost_typer = GhostTyper(
@@ -637,7 +640,7 @@ class Modern3x4CodingAssistant:
 
         self.btn_ghost = self.create_btn(
             cmd_card,
-            "👻 Ghost Type: OFF\n[Alt+G • Code/Text]",
+            "👻 Ghost: OFF\n[Alt+G]",
             self.toggle_ghost_typing,
             bg="#312e81",
             fg="#c7d2fe",
@@ -645,7 +648,19 @@ class Modern3x4CodingAssistant:
             font=("Segoe UI", 7, "bold"),
             pady=2,
         )
-        self.btn_ghost.grid(row=2, column=2, columnspan=2, sticky="ew", padx=2, pady=(2, 1))
+        self.btn_ghost.grid(row=2, column=2, sticky="ew", padx=2, pady=(2, 1))
+
+        self.btn_ghost_profile = self.create_btn(
+            cmd_card,
+            "⚙️ Editor:\nSmart IDE",
+            self.cycle_ghost_profile,
+            bg="#1e293b",
+            fg="#38bdf8",
+            hover_bg="#334155",
+            font=("Segoe UI", 7, "bold"),
+            pady=2,
+        )
+        self.btn_ghost_profile.grid(row=2, column=3, sticky="ew", padx=2, pady=(2, 1))
 
         # =======================================================
         # 3. CONTENT AREA (Solver Paned Split & About Page)
@@ -1551,6 +1566,13 @@ class Modern3x4CodingAssistant:
             return False, "Ghost Typing is only for coding & text questions."
         return True, ""
 
+    def cycle_ghost_profile(self):
+        """Cycles Ghost Typing editor compatibility mode (Smart IDE -> Indent Only -> Plain)."""
+        self.current_ghost_profile_idx = (self.current_ghost_profile_idx + 1) % len(self.ghost_profiles)
+        self.selected_ghost_profile = self.ghost_profiles[self.current_ghost_profile_idx]
+        self.btn_ghost_profile.config(text=f"⚙️ Editor:\n{self.selected_ghost_profile}")
+        self.set_process(f"Ghost Editor Mode: {self.selected_ghost_profile}", state="ready")
+
     def toggle_ghost_typing(self):
         """Arms or stops Ghost Typing for coding and text answers (Alt+G)."""
         if self.ghost_typer.is_active:
@@ -1563,22 +1585,26 @@ class Modern3x4CodingAssistant:
             self.set_process(f"👻 {err_msg}", state="error")
             return
 
+        profile = "Plain" if self.last_solve_category == "text" else self.selected_ghost_profile
         self.a_text.tag_remove("ghost_done", "1.0", tk.END)
-        if self.ghost_typer.start(solution):
+        if self.ghost_typer.start(solution, profile=profile, language=self.selected_language):
             total = len(solution.replace("\r\n", "\n").replace("\r", "\n"))
             self.btn_ghost.config(
-                text=f"👻 Ghost: ON (0/{total})\n[Type a-z/1-9 • Esc Stop]",
+                text=f"👻 Ghost: ON\n(0/{total})",
                 bg="#059669",
                 fg="#ffffff",
             )
-            self.set_process(f"👻 Ghost Typing ARMED ({total} chars) • Type a-z or 1-9 anywhere", state="ready")
+            self.set_process(
+                f"👻 Ghost Typing ARMED ({profile}, {total} chars) • Type a-z or 1-9",
+                state="ready",
+            )
 
     def stop_ghost_typing(self, silent: bool = False):
         was_active = self.ghost_typer.is_active
         self.ghost_typer.stop(cancelled=True, notify=not silent)
         self.a_text.tag_remove("ghost_done", "1.0", tk.END)
         self.btn_ghost.config(
-            text="👻 Ghost Type: OFF\n[Alt+G • Code/Text]",
+            text="👻 Ghost: OFF\n[Alt+G]",
             bg="#312e81",
             fg="#c7d2fe",
         )
@@ -1587,7 +1613,7 @@ class Modern3x4CodingAssistant:
 
     def _on_ghost_progress(self, idx: int, total: int):
         try:
-            self.btn_ghost.config(text=f"👻 Ghost: ON ({idx}/{total})\n[Type a-z/1-9 • Esc Stop]")
+            self.btn_ghost.config(text=f"👻 Ghost: ON\n({idx}/{total})")
             self.a_text.tag_remove("ghost_done", "1.0", tk.END)
             self.a_text.tag_add("ghost_done", "1.0", f"1.0+{idx}c")
             self.a_text.see(f"1.0+{idx}c")
@@ -1596,7 +1622,7 @@ class Modern3x4CodingAssistant:
 
     def _on_ghost_finished(self, cancelled: bool):
         self.btn_ghost.config(
-            text="👻 Ghost Type: OFF\n[Alt+G • Code/Text]",
+            text="👻 Ghost: OFF\n[Alt+G]",
             bg="#312e81",
             fg="#c7d2fe",
         )
