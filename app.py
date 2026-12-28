@@ -1590,6 +1590,22 @@ class Modern3x4CodingAssistant:
         else:
             self.clean_all()
 
+    def _looks_like_code(self, text: str) -> bool:
+        """Detects programming / SQL code so code solutions never fall back to Plain mode."""
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        if not lines:
+            return False
+        code_prefixes = (
+            "import ", "package ", "class ", "public ", "private ", "protected ",
+            "def ", "from ", "#include", "using ", "function ", "const ", "let ",
+            "var ", "struct ", "template", "SELECT ", "INSERT ", "UPDATE ", "CREATE ",
+        )
+        if any(ln.startswith(code_prefixes) for ln in lines):
+            return True
+        if any(ln.endswith((";", "{", "};")) for ln in lines) and any("{" in ln or "}" in ln for ln in lines):
+            return True
+        return False
+
     def _is_ghost_eligible(self, solution_text: str) -> tuple[bool, str]:
         if not solution_text:
             return False, "No coding or text solution loaded to Ghost Type."
@@ -1623,7 +1639,7 @@ class Modern3x4CodingAssistant:
             self.set_process(f"👻 {err_msg}", state="error")
             return
 
-        profile = "Plain" if self.last_solve_category == "text" else self.selected_ghost_profile
+        profile = "Plain" if (self.last_solve_category == "text" and not self._looks_like_code(solution)) else self.selected_ghost_profile
         self.a_text.tag_remove("ghost_done", "1.0", tk.END)
         if self.ghost_typer.start(solution, profile=profile, language=self.selected_language):
             total = len(solution.replace("\r\n", "\n").replace("\r", "\n"))
@@ -1786,9 +1802,7 @@ class Modern3x4CodingAssistant:
                 stripped = clean_res.lstrip()
                 if stripped.startswith(("🎯 ANSWER:", "Answer:")):
                     effective_cat = "hitbullseye"
-                elif had_code_fence or any(
-                    tok in clean_res for tok in ("public class ", "def ", "#include", "function ", "SELECT ", "int main(")
-                ):
+                elif had_code_fence or self._looks_like_code(clean_res):
                     effective_cat = "dsa"
                 else:
                     effective_cat = "text"
