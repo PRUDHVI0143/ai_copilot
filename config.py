@@ -75,5 +75,15 @@ DO NOT include comments, explanations, or prose.""",
 Analyze the question provided in the text or screenshot(s).
 Ignore countdown timers, navigation buttons, and UI chrome.
 Output ONLY the clean, direct written answer ready to be typed into a text answer box.
-DO NOT include markdown headings, bullet symbols, or extra meta commentary."""
+DO NOT include markdown headings, bullet symbols, or extra meta commentary.""",
+
+    "auto_photo": """You are an elite AI assessment and coding solver.
+Analyze the captured question photo carefully and ignore interface noise (timers, question palettes, navigation buttons):
+1. If it is a MULTIPLE CHOICE QUESTION (options A/B/C/D or 1/2/3/4), output strictly:
+🎯 ANSWER: [Option Letter / Number] - [Full Option Text]
+
+💡 QUICK SOLUTION / STEPS:
+• [1-3 concise calculation or reasoning points]
+2. If it is a CODING or SQL problem, output ONLY the raw, working, optimal executable code with zero comments (no //, #, /* */) and no explanation outside the code.
+3. If it is a WRITTEN / TEXT question (not MCQ and not code), output ONLY the clean, direct answer ready to type into a text box."""
 }

@@ -226,6 +226,7 @@ class Modern3x4CodingAssistant:
         self.root.bind("<Alt-Key-L>", lambda e: self.cycle_language())
         self.root.bind("<Alt-Key-s>", lambda e: self.snap_screen_to_preview())
         self.root.bind("<Alt-Key-S>", lambda e: self.snap_screen_to_preview())
+        self.root.bind("<Alt-Return>", lambda e: self.solve_captured_photo())
         self.root.bind("<Alt-Key-b>", lambda e: self.add_to_buffer())
         self.root.bind("<Alt-Key-B>", lambda e: self.add_to_buffer())
         self.root.bind("<Alt-Key-v>", lambda e: self.sync_clipboard_now())
@@ -741,14 +742,27 @@ class Modern3x4CodingAssistant:
         self.q_text.pack(fill=tk.BOTH, expand=True)
         self.q_text.bind("<KeyRelease>", self.on_question_text_changed)
 
-        # Screenshot Thumbnail Box
-        self.thumb_box = tk.Frame(q_body, bg=self.c_inner, width=105, highlightbackground=self.c_inner_border, highlightthickness=1)
+        # Screenshot Thumbnail Box + Search & Solve Photo Button
+        self.thumb_box = tk.Frame(q_body, bg=self.c_inner, width=114, highlightbackground=self.c_inner_border, highlightthickness=1)
         self.thumb_box.pack(side=tk.RIGHT, fill=tk.Y, padx=(4, 0))
         self.thumb_box.pack_propagate(False)
 
+        self.btn_solve_photo = self.create_btn(
+            self.thumb_box,
+            "🔍 Search & Solve",
+            self.solve_captured_photo,
+            bg="#7c3aed",
+            fg="#ffffff",
+            hover_bg=None,
+            font=("Segoe UI", 7, "bold"),
+            padx=3,
+            pady=3,
+        )
+        self.btn_solve_photo.pack(side=tk.BOTTOM, fill=tk.X, padx=3, pady=(2, 3))
+
         self.thumb_lbl = tk.Label(
             self.thumb_box, 
-            text="No Image\nCaptured", 
+            text="No Photo\n[Alt+S]", 
             font=("Segoe UI", 7), 
             bg=self.c_inner, 
             fg=self.c_text_dim,
@@ -1413,8 +1427,8 @@ class Modern3x4CodingAssistant:
     def update_thumbnail_preview(self, pil_img: Image.Image):
         """Displays image thumbnail in question preview."""
         try:
-            target_w = 95
-            target_h = 70
+            target_w = 102
+            target_h = 56
             thumb = pil_img.copy()
             thumb.thumbnail((target_w, target_h), Image.Resampling.LANCZOS)
             self.thumb_photo = ImageTk.PhotoImage(thumb)
@@ -1440,14 +1454,36 @@ class Modern3x4CodingAssistant:
             ss = capture_full_screen()
             self.current_preview_image = ss
             self.update_thumbnail_preview(ss)
-            self.q_source_pill.config(text=f"📸 Screen [{ss.width}x{ss.height}]", fg="#38bdf8")
+            self.q_source_pill.config(text=f"📸 Photo [{ss.width}x{ss.height}]", fg="#38bdf8")
+            self.btn_solve_photo.config(text="🔍 Solve Photo", bg="#059669", fg="#ffffff")
             if not (self.stealth_mode and self.capture_protection):
                 self.wake_up()
-            self.set_process("Screen snapshot placed in preview [Alt+S]", state="ready")
+            self.set_process("Photo captured [Alt+S] • Click 'Solve Photo' to search & solve", state="ready")
         except Exception as e:
             if not (self.stealth_mode and self.capture_protection):
                 self.wake_up()
             self.set_process(f"Snapshot failed: {e}", state="error")
+
+    def solve_captured_photo(self):
+        """Searches & solves the photo captured by Alt+S (or snaps & solves if none yet)."""
+        if self.about_visible:
+            self.toggle_about_page()
+        if self.current_preview_image is not None or self.screenshot_buffer:
+            self.trigger_solve("auto_photo")
+            return
+
+        remaining, _, reset_in, _ = self.chance_tracker.get_status()
+        if remaining <= 0:
+            self.set_process(f"Rate limit reached! Wait {int(reset_in)}s for reset.", state="error")
+            return
+
+        self.chance_tracker.record_query()
+        self.set_process("[1/3] 📸 Capturing photo & solving...", state="busy")
+        if self.stealth_mode and self.capture_protection:
+            self._process_solve("auto_photo", auto_capture=True)
+        else:
+            self.root.withdraw()
+            self.root.after(200, lambda: self._process_solve("auto_photo", auto_capture=True))
 
     def add_to_buffer(self):
         """Captures multi-part screenshot to buffer (Alt+B)."""
@@ -1492,7 +1528,8 @@ class Modern3x4CodingAssistant:
         # 2. Clear image preview & thumbnail
         self.current_preview_image = None
         self.thumb_photo = None
-        self.thumb_lbl.config(image="", text="No Image\nCaptured")
+        self.thumb_lbl.config(image="", text="No Photo\n[Alt+S]")
+        self.btn_solve_photo.config(text="🔍 Search & Solve", bg="#7c3aed", fg="#ffffff")
 
         # 3. Clear solution text & metadata
         self.a_text.delete("1.0", tk.END)
@@ -1519,7 +1556,8 @@ class Modern3x4CodingAssistant:
         self.q_text.delete("1.0", tk.END)
         self.screenshot_buffer.clear()
         self.current_preview_image = None
-        self.thumb_lbl.config(image="", text="No Image\nCaptured")
+        self.thumb_lbl.config(image="", text="No Photo\n[Alt+S]")
+        self.btn_solve_photo.config(text="🔍 Search & Solve", bg="#7c3aed", fg="#ffffff")
         self.thumb_photo = None
         self.buffer_badge.config(text="")
         self.last_copied_text = ""
@@ -1708,8 +1746,16 @@ class Modern3x4CodingAssistant:
         if not (self.stealth_mode and self.capture_protection):
             self.wake_up()
 
-        cat_display = "Hitbullseye MCQ" if category == "hitbullseye" else category.upper()
-        lang_suffix = f" • {self.selected_language}" if category in ("dsa", "fullstack") and self.selected_language != "Auto" else ""
+        cat_display = (
+            "Photo Auto-Solve"
+            if category == "auto_photo"
+            else ("Hitbullseye MCQ" if category == "hitbullseye" else category.upper())
+        )
+        lang_suffix = (
+            f" • {self.selected_language}"
+            if category in ("dsa", "fullstack", "auto_photo") and self.selected_language != "Auto"
+            else ""
+        )
         self.set_process(f"[2/3] ⚡ Searching & Solving with Gemini ({cat_display}{lang_suffix})...", state="busy")
 
         q_prompt = self.q_text.get("1.0", tk.END).strip()
@@ -1725,15 +1771,29 @@ class Modern3x4CodingAssistant:
                 language=lang_choice,
             )
 
-            # Strip code markdown fences if in coding mode
+            # Strip code markdown fences if in coding or auto_photo mode
             clean_res = res.strip()
-            if category in ("dsa", "fullstack", "sql"):
+            had_code_fence = False
+            if category in ("dsa", "fullstack", "sql", "auto_photo"):
                 if clean_res.startswith("```"):
                     lines = clean_res.splitlines()
                     if len(lines) >= 2 and lines[-1].strip() == "```":
                         clean_res = "\n".join(lines[1:-1])
+                        had_code_fence = True
 
-            self.root.after(0, lambda: self._display_solution(clean_res, model_used, duration, category))
+            effective_cat = category
+            if category == "auto_photo":
+                stripped = clean_res.lstrip()
+                if stripped.startswith(("🎯 ANSWER:", "Answer:")):
+                    effective_cat = "hitbullseye"
+                elif had_code_fence or any(
+                    tok in clean_res for tok in ("public class ", "def ", "#include", "function ", "SELECT ", "int main(")
+                ):
+                    effective_cat = "dsa"
+                else:
+                    effective_cat = "text"
+
+            self.root.after(0, lambda: self._display_solution(clean_res, model_used, duration, effective_cat))
 
         threading.Thread(target=worker, daemon=True).start()
 

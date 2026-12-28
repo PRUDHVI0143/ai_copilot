@@ -46,11 +46,17 @@ class GeminiSolver:
     def build_system_instruction(self, category: str, language: str = "Auto") -> str:
         """Builds the system prompt, enforcing a specific coding language when selected."""
         system_instruction = SYSTEM_PROMPTS.get(category, SYSTEM_PROMPTS.get("hitbullseye", SYSTEM_PROMPTS["dsa"]))
-        if language and language != "Auto" and category in ("dsa", "fullstack"):
-            system_instruction += (
-                f"\nIMPORTANT: Write the complete solution strictly in {language}. "
-                f"Output ONLY raw executable {language} code with zero comments."
-            )
+        if language and language != "Auto":
+            if category in ("dsa", "fullstack"):
+                system_instruction += (
+                    f"\nIMPORTANT: Write the complete solution strictly in {language}. "
+                    f"Output ONLY raw executable {language} code with zero comments."
+                )
+            elif category == "auto_photo":
+                system_instruction += (
+                    f"\nIMPORTANT: If the question is a coding problem, write the complete solution strictly in {language} "
+                    f"and output ONLY raw executable {language} code with zero comments."
+                )
         return system_instruction
 
     def solve(
@@ -91,6 +97,8 @@ class GeminiSolver:
                     "Please analyze this test question and options from the screenshot. "
                     "Identify the single correct answer and provide quick steps/reasons."
                 )
+            elif category == "auto_photo":
+                prompt_text = "Analyze the captured question photo and search/solve it accurately."
             elif language and language != "Auto" and category in ("dsa", "fullstack"):
                 prompt_text = f"Please analyze this coding question and provide the complete, optimal solution in {language}."
             else:

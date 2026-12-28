@@ -58,7 +58,7 @@ Interactive commands inside `cli.py`:
 | **`Alt+L`** | **💻 Cycle Output Language (`Auto` / `Python` / `Java` / `C` / `C++` / `JS`)** | **Global** |
 | **`Alt+G`** | **👻 Toggle Ghost Typing (Coding & Text Only)** | **Global** |
 | **`Alt+X`** or **`F4`** | **🧹 Clean All (Wipe Question & Solution)** | **Global** |
-| **`Alt+S`** | **📸 Screen Snapshot to Preview** | **Global** |
+| **`Alt+S`** | **📸 Screen Snapshot to Preview (click `🔍 Solve Photo` to solve)** | **Global** |
 | **`Alt+C`** | **📋 Copy Code / Solution** | **Global** |
 | **`Alt+B`** | **➕ Add Screenshot to Multi-part Buffer** | **Global** |
 | **`Alt+V`** | **📋 Sync Copied Question** | **Global** |
